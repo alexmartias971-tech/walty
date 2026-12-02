@@ -1163,7 +1163,7 @@ function Dashboard({ me, onLogout, onExpired, onProgramSaved }) {
           {current.id === "chiffres" && <Chiffres guard={guard} program={me.program} />}
           {current.id === "offres" && <Offres guard={guard} say={say} canSend={me.canNotify} />}
           {current.id === PASSWORD.id && showPassword && <MotDePasse guard={guard} say={say} manager={manager} />}
-          {current.id === "notifs" && me.canNotify && <Notifications guard={guard} say={say} max={me.maxNotificationsPerWeek} manager={manager} business={{ name: me.business?.name || "Votre commerce", logo_url: me.business?.logo_url || null }} />}
+          {current.id === "notifs" && me.canNotify && <Notifications guard={guard} say={say} max={me.maxNotificationsPerWeek} manager={manager} ideas={/sorbet|glace/i.test(me.program?.reward_description || "") ? IDEAS_GLACE : IDEAS} business={{ name: me.business?.name || "Votre commerce", logo_url: me.business?.logo_url || null }} />}
         </main>
       </div>
 
@@ -2233,6 +2233,15 @@ const IDEAS = [
   { label: "Créneau libre", text: "Il reste des places cet après-midi. On vous garde un créneau ?" },
   { label: "Fermeture", text: "Info : nous serons fermés lundi. À très vite !" },
 ];
+/** Idées pour un glacier / stand de sorbets (cadeau qui parle de sorbet ou de glace, ex. IFC, 2 déc. 2026). */
+const IDEAS_GLACE = [
+  { label: "Il fait chaud", text: "Grosse chaleur sur la plage 🥵 Un sorbet coco bien frais t'attend au stand ! 🥥" },
+  { label: "Parfum du jour", text: "Nouveau parfum du jour au stand : viens le goûter avant qu'il n'y en ait plus 🍧" },
+  { label: "Sorbet offert", text: "Ta carte t'attend : encore quelques tampons et ton sorbet est offert 🎁" },
+  { label: "Ce week-end", text: "Ce week-end on est sur la plage de 12 h à 19 h ☀️ Viens chercher ton sorbet !" },
+  { label: "Pas de stand", text: "Pas de stand aujourd'hui à cause de la pluie 🌧️ On se retrouve demain sur la plage !" },
+  { label: "Événements", text: "Anniversaire, mariage, soirée ? Le stand de sorbets vient chez toi. Écris-nous 📩" },
+];
 /** "2026-10-15T18:30" en heure de Guadeloupe, pour le champ date */
 const gpLocal = (t) => new Date(t - 4 * 3600e3).toISOString().slice(0, 16);
 
@@ -2240,7 +2249,7 @@ const gpLocal = (t) => new Date(t - 4 * 3600e3).toISOString().slice(0, 16);
 const OVER_WARNING =
   "Attention : trop de messages peuvent être bloqués par Google (pas plus de 3 par carte en 24 h) et vos clients risquent de couper les notifications ou de supprimer la carte. Nous conseillons 1 message par semaine.";
 
-function Notifications({ guard, say, business, max, manager = false }) {
+function Notifications({ guard, say, business, max, manager = false, ideas = IDEAS }) {
   const cached = peek("notifications");
   const [list, setList] = useState(cached?.notifications ?? null);
   const [info, setInfo] = useState(cached);
@@ -2375,7 +2384,7 @@ function Notifications({ guard, say, business, max, manager = false }) {
                 <textarea id="ec-msg" className="textarea" maxLength={180} value={msg} disabled={formLocked} onChange={(e) => { setMsg(e.target.value); setError(""); }} placeholder="Ex. : Ce soir, le 2e bokit à moitié prix 🌅" style={{ minHeight: 96 }} />
                 <span className="field-hint">{msg.length}/180 · court et direct, ça marche mieux</span>
               </div>
-              <div className="wiz-suggest">{IDEAS.map((t) => <button type="button" key={t.label} disabled={formLocked} onClick={() => setMsg(t.text)}>{t.label}</button>)}</div>
+              <div className="wiz-suggest">{ideas.map((t) => <button type="button" key={t.label} disabled={formLocked} onClick={() => setMsg(t.text)}>{t.label}</button>)}</div>
               <fieldset className="field wiz-fieldset" disabled={formLocked}>
                 <legend>Quand ?</legend>
                 <div className="ec-seg">

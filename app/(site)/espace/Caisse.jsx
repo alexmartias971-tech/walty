@@ -40,6 +40,28 @@ function agoShort(iso) {
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+/** Derniers tampons faits sur CET appareil aujourd'hui, le plus récent en premier (demande d'Alexandre, 2 déc. 2026). */
+const LS_RECENTS = "walty-caisse-recents";
+const loadRecents = () => {
+  try {
+    const today = new Date().toDateString();
+    return (JSON.parse(lsGet(LS_RECENTS)) || []).filter((x) => new Date(x.at).toDateString() === today);
+  } catch {
+    return [];
+  }
+};
+const saveRecents = (list) => {
+  const l = list.slice(0, 4);
+  lsSet(LS_RECENTS, JSON.stringify(l));
+  return l;
+};
+function agoSec(at) {
+  const s = Math.max(0, Math.floor((Date.now() - at) / 1000));
+  if (s < 5) return "à l'instant";
+  if (s < 60) return `il y a ${s} s`;
+  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+  return `il y a ${Math.floor(s / 3600)} h`;
+}
 const vibrate = (p) => { try { navigator.vibrate?.(p); } catch {} };
 
 /** « Dernière visite il y a 12 jours » / « Première visite » (fiche éclair, avant ce tampon). */
@@ -106,6 +128,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
   const [count, setCount] = useState(0);
   const [reason, setReason] = useState("");
   const [overOpen, setOverOpen] = useState(false);
+  const [recents, setRecents] = useState([]);
   const soundRef = useRef(true);
 
   useEffect(() => {
@@ -232,6 +255,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
         vibrate(70);
         setCount((n) => n + 1);
         setUndo({ serial, name, until: Date.now() + UNDO_MS });
+        setRecents((l) => saveRecents([{ serial, name, added: r.added || 1, filled: r.stamps?.filled, total: r.stamps?.total, at: Date.now() }, ...l]));
         afterVisitChange();
         onDone?.();
         const next = r.reward_ready
@@ -413,6 +437,14 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Derniers tampons : relus au démarrage (même journée), « il y a 12 s » remis à jour toutes les 5 s
+  useEffect(() => setRecents(loadRecents()), []);
+  useEffect(() => {
+    if (!recents.length) return;
+    const id = setInterval(() => setTick((n) => n + 1), 5000);
+    return () => clearInterval(id);
+  }, [recents.length]);
+
   // Compte à rebours du « Annuler »
   useEffect(() => {
     if (!undo) return;
@@ -441,6 +473,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
     }
     beep("warn");
     setCount((n) => Math.max(0, n - 1));
+    setRecents((l) => { const i = l.findIndex((x) => x.serial === u.serial); return i < 0 ? l : saveRecents(l.filter((_, j) => j !== i)); });
     afterVisitChange();
     onDone?.();
     // la carte encore devant la caméra n'est pas retamponnée tout de suite (10 s)
@@ -490,6 +523,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
     beep("ok");
     vibrate(70);
     setCount((n) => n + 1);
+    setRecents((l) => saveRecents([{ serial: res.serial, name: res.name, added: 1, filled: r.stamps?.filled, total: r.stamps?.total, over: true, at: Date.now() }, ...l]));
     afterVisitChange();
     onDone?.();
     setOverOpen(false);
@@ -553,6 +587,17 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
         )}
         <p className="cz-hint">{camera === "live" ? "Visez le QR code de la carte du client" : camera === "paused" ? "Caméra en pause" : camera === "starting" ? "Ouverture de la caméra…" : ""}</p>
         <p className="cz-count">{count > 0 ? `${plural(count, "tampon")} ajouté${count > 1 ? "s" : ""} sur cet appareil` : "Le tampon s'ajoute tout seul dès que la carte est lue"}</p>
+        {recents.length > 0 && (
+          <ol className="cz-recents" aria-label="Derniers tampons sur cet appareil">
+            {recents.map((x) => (
+              <li key={x.at}>
+                <b>{x.name || "Client"}</b>
+                <span>+{x.added || 1}{x.filled != null ? ` · ${x.filled}/${x.total}` : ""}{x.over ? " · hors limite" : ""}</span>
+                <time>{agoSec(x.at)}</time>
+              </li>
+            ))}
+          </ol>
+        )}
         {sound && !audioReady && camera === "live" && <p className="cz-sound-hint">Touchez l'écran une fois pour activer le bip</p>}
         <InstallCard compact />
       </div>
