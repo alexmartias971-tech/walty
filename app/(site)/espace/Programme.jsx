@@ -49,6 +49,7 @@ const LABELS = {
   bonus_multiplier: "Les heures boostées",
   bonus_start_hour: "Les heures boostées",
   bonus_end_hour: "Les heures boostées",
+  streak_enabled: "La série",
   streak_goal: "La série",
   streak_bonus: "La série",
   phone: "Votre téléphone",
@@ -301,9 +302,11 @@ export default function Programme({ me, guard, say, onSaved }) {
         </div>
       </fieldset>
 
-      {L.streak_enabled && (
-        <fieldset className="ec-box ec-fs" disabled={ro}>
-          <legend className="ec-h">🔥 Série</legend>
+      {/* Défi de la semaine : le gérant l'allume ou l'éteint lui-même (2 déc. 2026) */}
+      <fieldset className="ec-box ec-fs" disabled={ro}>
+        <legend className="ec-h">🔥 Défi de la semaine</legend>
+        <label className="ec-check"><input type="checkbox" checked={!!(s.streak_enabled ?? L.streak_enabled)} onChange={set("streak_enabled")} /><span>Récompenser les clients qui reviennent chaque semaine</span></label>
+        {!!(s.streak_enabled ?? L.streak_enabled) && (
           <div className="ec-grid2">
             <div className="field">
               <label htmlFor="p-sg">Semaines d'affilée pour le bonus</label>
@@ -314,8 +317,8 @@ export default function Programme({ me, guard, say, onSaved }) {
               <input id="p-sb" className="input ec-num" type="number" min={0} max={1000} value={s.streak_bonus} onChange={set("streak_bonus")} />
             </div>
           </div>
-        </fieldset>
-      )}
+        )}
+      </fieldset>
 
       <fieldset className="ec-box ec-fs" disabled={ro}>
         <legend className="ec-h"><Icon name="store" size={18} /> Vos coordonnées (au dos de la carte)</legend>
@@ -348,7 +351,6 @@ export default function Programme({ me, guard, say, onSaved }) {
           <li><span>{mode === "stamps" ? "Fonctionnement" : "Fonctionnement (tampons, points, cagnotte)"}</span><b>{MODE_NAMES[mode] || mode}</b></li>
           <li><span>Nom et design de la carte</span><b>{L.name}</b></li>
           {(mode !== "stamps" || L.tiers_enabled) && <li><span>Niveaux</span><b>{L.tiers_enabled && L.tiers.length ? L.tiers.map((t) => t.name).join(" → ") : "Non"}</b></li>}
-          <li><span>Série de semaines</span><b>{L.streak_enabled ? "Oui" : "Non"}</b></li>
           {L.lap_times_enabled && <li><span>Chrono et classement</span><b>Oui</b></li>}
           {!essentiel && <li><span>Messages par semaine</span><b>{L.max_notifications_per_week}</b></li>}
           <li><span>Carte active ou en pause</span><b>{L.is_active ? "Active" : "En pause"}</b></li>
