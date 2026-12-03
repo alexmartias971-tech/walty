@@ -16,7 +16,7 @@ const nextConfig = {
       { source: "/:path((?!espace$).*)", headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }] },
       { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // Espace commerçant : la caméra du téléphone sert à scanner les cartes (uniquement sur cette page)
-      { source: "/espace", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/espace", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // Les adresses techniques de Vercel (walty-xxx.vercel.app) ne doivent pas apparaître sur Google : seule walty.fr compte.
       { source: "/:path*", has: [{ type: "host", value: ".*\\.vercel\\.app" }], headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
     ];
