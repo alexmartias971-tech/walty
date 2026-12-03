@@ -9,6 +9,8 @@
  *   puis retour au scan tout seul ;
  * - cadeau prêt : ORANGE « 🎁 Cadeau prêt : 1 café offert », UN gros bouton « Valider le cadeau » (et « Plus tard ») ;
  * - déjà passé aujourd'hui : ORANGE « Déjà passé à 10 h 12 », « Ajouter quand même 1 tampon » si la limite le permet ;
+ * - ×1 à ×10 (3 déc. 2026, IFC compte au produit acheté) : si le programme le permet (max_stamps_per_scan), on choisit le
+ *   nombre AVANT de viser la carte ; un scan reste un seul passage ; retour à ×1 après chaque tampon (jamais reporté au client suivant) ;
  * - limite du jour : ROUGE ; le gérant peut la dépasser avec une raison (adresse « manual », comme dans le scanner) ;
  * - pas une carte Walty / autre commerce : ROUGE, puis retour au scan.
  * La même carte n'est jamais traitée deux fois en 10 secondes (et la base refuse un 2e tampon « Déjà passé »).
@@ -129,6 +131,10 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
   const [reason, setReason] = useState("");
   const [overOpen, setOverOpen] = useState(false);
   const [recents, setRecents] = useState([]);
+  const [qty, setQty] = useState(1);
+  const qtyRef = useRef(1);
+  const maxQty = Math.min(10, Number(me?.program?.max_stamps_per_scan) || 1);
+  const pickQty = (n) => { qtyRef.current = n; setQty(n); };
   const soundRef = useRef(true);
 
   useEffect(() => {
@@ -253,8 +259,9 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
       case "stamped": {
         beep("ok");
         vibrate(70);
-        setCount((n) => n + 1);
-        setUndo({ serial, name, until: Date.now() + UNDO_MS });
+        setCount((n) => n + (r.added || 1));
+        pickQty(1);
+        setUndo({ serial, name, added: r.added || 1, until: Date.now() + UNDO_MS });
         setRecents((l) => saveRecents([{ serial, name, added: r.added || 1, filled: r.stamps?.filled, total: r.stamps?.total, at: Date.now() }, ...l]));
         afterVisitChange();
         onDone?.();
@@ -268,7 +275,8 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
           stamps: r.stamps,
           kicker: r.added > 1 ? `+${r.added} tampons` : "+1 tampon",
           sub: [r.reward_ready ? "🎁 Cadeau débloqué !" : "", visitLine(v)].filter(Boolean).join(" · "),
-          note: [/Heures boostées|parrain/.test(r.done || "") ? r.done.replace(/^Tampon ajouté ✓\s*/, "") : "", sansWallet].filter(Boolean).join(" · "),
+          note: [/Heures boostées|parrain/.test(r.done || "") ? r.done.replace(/^.*?✓\s*/, "") : "",
+            r.requested > r.added ? `${plural(r.requested - r.added, "tampon")} non compté${r.requested - r.added > 1 ? "s" : ""} (1 cadeau d'avance au plus)` : "", sansWallet].filter(Boolean).join(" · "),
           after: next,
         }, GREEN_MS);
         return measure(meta, "stamped");
@@ -350,7 +358,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
     }
     setBusy(true);
     const t = performance.now();
-    const r = await post("caisse", { serial });
+    const r = await post("caisse", { serial, qty: qtyRef.current });
     const apiMs = performance.now() - t;
     if (!aliveRef.current) return;
     setBusy(false);
@@ -472,7 +480,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
       return;
     }
     beep("warn");
-    setCount((n) => Math.max(0, n - 1));
+    setCount((n) => Math.max(0, n - (u.added || 1)));
     setRecents((l) => { const i = l.findIndex((x) => x.serial === u.serial); return i < 0 ? l : saveRecents(l.filter((_, j) => j !== i)); });
     afterVisitChange();
     onDone?.();
@@ -496,13 +504,13 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
     setUndo(null);
     afterVisitChange();
     onDone?.();
-    show({ tone: "green", kind: "redeemed", name: res.name, stamps: r.stamps, kicker: "🎁 Cadeau validé", sub: `${res.reward} · le compteur repart à zéro` }, GREEN_MS);
+    show({ tone: "green", kind: "redeemed", name: res.name, stamps: r.stamps, kicker: "🎁 Cadeau validé", sub: `${res.reward} · ${r.stamps?.filled > 0 ? `il reste ${plural(r.stamps.filled, "tampon")} sur la carte` : "le compteur repart à zéro"}` }, GREEN_MS);
   }
   async function forceStamp(res) {
     clearTimer();
     setBusy(true);
     const t = performance.now();
-    const r = await post("caisse", { serial: res.serial, force: true });
+    const r = await post("caisse", { serial: res.serial, force: true, qty: qtyRef.current });
     setBusy(false);
     if (r.status === 401) return guard(r);
     handle(r, res.serial, { at: t, decodeMs: 0, apiMs: performance.now() - t });
@@ -585,7 +593,14 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
             <b>{undoLeft} s</b>
           </button>
         )}
-        <p className="cz-hint">{camera === "live" ? "Visez le QR code de la carte du client" : camera === "paused" ? "Caméra en pause" : camera === "starting" ? "Ouverture de la caméra…" : ""}</p>
+        {maxQty > 1 && (
+          <div className="cz-qty" role="radiogroup" aria-label="Nombre de tampons pour ce client">
+            {Array.from({ length: maxQty }, (_, i) => i + 1).map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={qty === n} className={qty === n ? "on" : ""} onClick={() => pickQty(n)}>×{n}</button>
+            ))}
+          </div>
+        )}
+        <p className="cz-hint">{camera === "live" ? (qty > 1 ? `Visez la carte : +${qty} tampons` : "Visez le QR code de la carte du client") : camera === "paused" ? "Caméra en pause" : camera === "starting" ? "Ouverture de la caméra…" : ""}</p>
         <p className="cz-count">{count > 0 ? `${plural(count, "tampon")} ajouté${count > 1 ? "s" : ""} sur cet appareil` : "Le tampon s'ajoute tout seul dès que la carte est lue"}</p>
         {recents.length > 0 && (
           <ol className="cz-recents" aria-label="Derniers tampons sur cet appareil">
@@ -647,7 +662,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
             {res.kind === "today" && (
               <div className="cz-actions">
                 <button type="button" className="cz-btn cz-btn-main" onClick={backToScan} disabled={busy} autoFocus>Retour au scan</button>
-                {res.canForce && <button type="button" className="cz-btn cz-btn-ghost" onClick={() => forceStamp(res)} disabled={busy}>Ajouter quand même 1 tampon</button>}
+                {res.canForce && <button type="button" className="cz-btn cz-btn-ghost" onClick={() => forceStamp(res)} disabled={busy}>Ajouter quand même {qty > 1 ? `${qty} tampons` : "1 tampon"}</button>}
               </div>
             )}
             {res.kind === "limit" && (

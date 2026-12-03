@@ -33,6 +33,10 @@
 /* Bas de l'écran */
 .cz-bottom { position: relative; z-index: 2; grid-row: 3; display: grid; justify-items: center; gap: 8px; padding: 18px 16px; padding-bottom: max(18px, env(safe-area-inset-bottom)); background: linear-gradient(0deg, rgba(5,3,8,.88), rgba(5,3,8,0)); text-align: center; }
 .cz-hint { margin: 0; font: 650 clamp(18px, 4.6vw, 24px)/1.25 var(--f-display); letter-spacing: -.02em; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+.cz-qty { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: min(520px, 100%); }
+.cz-qty button { min-height: 46px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 14px; background: rgba(5,3,8,.6); color: #fff; font: 800 18px/1 var(--f-display); cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.cz-qty button.on { background: #fff; border-color: #fff; color: #120a1c; }
+.cz-qty button:focus-visible { outline: 3px solid #b9a0ff; outline-offset: 2px; }
 .cz-count { margin: 0; font-size: 14.5px; font-weight: 700; color: rgba(255,255,255,.75); }
 /* Derniers tampons faits sur cet appareil (le plus récent en haut) */
 .cz-recents { list-style: none; margin: 0; padding: 0; width: min(520px, 100%); display: grid; gap: 4px; }
