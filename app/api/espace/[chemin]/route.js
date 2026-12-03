@@ -68,9 +68,11 @@ const ROUTES = new Set([
   "entree",
   // caisses (3 déc. 2026) : connexion e-mail + code de la caisse, et rubrique « Caisses » du gérant
   "login-caisse", "caisses",
+  // « Notification à 100 m » du gérant (3 déc. 2026) : état et lien de la page « Vos emplacements »
+  "lieux",
 ]);
 /** Adresses en lecture seule (GET). */
-const GET_ONLY = new Set(["export"]);
+const GET_ONLY = new Set(["export", "lieux"]);
 /** Adresses qui n'acceptent que POST (jamais de mot de passe dans une adresse GET). */
 const POST_ONLY = new Set(["login-password", "password", "login-gerant", "manual", "reset-complete", "caisse", "devices", "entree", "login-caisse"]);
 const COOKIE = "commercant_session";

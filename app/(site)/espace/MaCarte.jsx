@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
 import { site } from "@/lib/site.config";
-import { copyText, download, fileSlug, initials, peek, programLine, swr } from "./outils";
+import { api, copyText, download, fileSlug, initials, peek, programLine, swr } from "./outils";
 import Squelette from "./Squelette";
 
 const STEPS = ["Scannez ce QR code avec l'appareil photo", "Indiquez votre prénom", "Ajoutez la carte à votre téléphone"];
@@ -108,6 +108,8 @@ export default function MaCarte({ me, guard, say }) {
           )}
         </section>
 
+        {me.role === "gerant" && <Proche />}
+
         <section className="ec-box" aria-labelledby="ec-qr-h">
           <h2 id="ec-qr-h" className="ec-h">QR code du comptoir</h2>
           <p className="muted ec-small">Vos clients le scannent avec leur téléphone pour obtenir la carte. Posez-le près de la caisse, sur la vitrine ou sur les tables.</p>
@@ -174,6 +176,33 @@ const MODELES = [
   ["iphone", "iPhone", "Sur iPhone, dans Apple Wallet."],
   ["android", "Android", "Sur Android, dans Google Wallet."],
 ];
+/** « Notification à 100 m » (gérant seulement, 3 déc. 2026) : ouvre la page « Vos emplacements » pour toucher ses emplacements sur une carte. */
+function Proche() {
+  const [r, setR] = useState(null);
+  useEffect(() => {
+    let on = true;
+    api("lieux").then((x) => on && setR(x));
+    return () => { on = false; };
+  }, []);
+  return (
+    <section className="ec-box">
+      <div className="ec-box-head">
+        <h2 className="ec-h">Notification à 100 m</h2>
+        {r?.ok && <span className={r.actif ? "chip chip-lagon" : "chip"}>{r.actif ? "Activée" : "Coupée"}</span>}
+      </div>
+      <p className="muted ec-small">Quand un client passe à moins de 100 m de votre commerce, sa carte de fidélité s'affiche sur l'écran de son téléphone.</p>
+      {!r ? <p className="faint">Chargement…</p> : !r.ok ? <p className="ec-info">{r.error || "Indisponible pour le moment."}</p> : (
+        <>
+          {r.actif && <p className="faint">{r.nb > 1 ? `${r.nb} emplacements enregistrés.` : "1 emplacement enregistré."}</p>}
+          <div className="ec-actions">
+            <a className="btn btn-primary" href={r.lien} target="_blank" rel="noopener"><Icon name="pin" size={18} /> {r.actif ? "Modifier mes emplacements" : "Placer mes emplacements"}</a>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Modeles({ name, logo, card }) {
   const dispo = MODELES.filter(([k]) => k === "iphone" || (k === "recent" ? card.poster : card.google));
   const [vue, setVue] = useState(dispo[0][0]);
