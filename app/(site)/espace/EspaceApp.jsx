@@ -2263,7 +2263,7 @@ function Offres({ guard, say, canSend }) {
               <ul className="ec-facts">
                 <li><span><Icon name="sparkle" size={16} /> Bienvenue (à l'inscription)</span><b>{data.welcome}</b></li>
               </ul>
-              <p className="field-hint">Pour les modifier, contactez Walty.</p>
+              <p className="field-hint">Pour les changer : onglet « Programme », bloc « Offres automatiques ».</p>
             </section>
           )}
           <section className="ec-box">
