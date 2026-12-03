@@ -201,6 +201,13 @@ async function relay(request, ctx) {
   // le commerce affiché par l'onglet (voir setCommerce dans outils.js) : le logiciel de cartes refuse une action sur un autre
   const commerce = request.headers.get("x-walty-commerce");
   if (commerce && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(commerce)) headers["X-Walty-Commerce"] = commerce;
+  // Connexion d'une caisse : le logiciel de cartes compte les codes faux PAR VISITEUR (adresse IP) ; vue de lui, toutes les
+  // demandes viennent de walty.fr, alors on lui transmet l'adresse du visiteur, signée par le secret partagé du relais
+  const ip = (request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  if (route === "login-caisse" && ip && process.env.WALTY_RELAIS_SECRET) {
+    headers["X-Walty-Ip"] = ip.slice(0, 64);
+    headers["X-Walty-Relais"] = process.env.WALTY_RELAIS_SECRET;
+  }
   const jar = readJar(request);
   const secure = url.protocol === "https:" ? "; Secure" : "";
 

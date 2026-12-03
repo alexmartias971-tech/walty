@@ -143,7 +143,7 @@ function CaisseForm({ field, label = "", onSave, onCancel }) {
   async function submit(e) {
     e.preventDefault();
     if (askName && !name.trim()) return setError("Donnez un nom à la caisse.");
-    if (askCode && !/^[0-9]{4,8}$/.test(code)) return setError("Le code : 4 à 8 chiffres.");
+    if (askCode && !/^[0-9]{6,8}$/.test(code)) return setError("Le code : 6 à 8 chiffres.");
     setBusy(true);
     setError("");
     const r = await onSave({ ...(askName ? { label: name.trim() } : {}), ...(askCode ? { code } : {}) });
@@ -172,7 +172,7 @@ function CaisseForm({ field, label = "", onSave, onCancel }) {
             onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 8)); setError(""); }}
             autoFocus={!askName}
           />
-          <p className="field-hint">4 à 8 chiffres. Le même code peut servir à plusieurs caisses : l'employé choisit ensuite la sienne. Les téléphones déjà connectés devront le retaper.</p>
+          <p className="field-hint">6 à 8 chiffres. Le même code peut servir à plusieurs caisses : l'employé choisit ensuite la sienne. Les téléphones déjà connectés devront le retaper.</p>
         </div>
       )}
       {error && <p className="ec-alert" role="alert">{error}</p>}
