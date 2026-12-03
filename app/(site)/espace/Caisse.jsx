@@ -652,17 +652,17 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
             )}
             {res.kind === "limit" && (
               <div className="cz-actions">
-                {manager && res.customerId && !overOpen && (
-                  <button type="button" className="cz-btn cz-btn-ghost" onClick={() => { clearTimer(); setOverOpen(true); }}>Dépasser la limite (gérant)</button>
+                {/* toutes les caisses (raison obligatoire, visible du gérant dans « Caisses »), 3 déc. 2026 */}
+                {res.customerId && !overOpen && (
+                  <button type="button" className="cz-btn cz-btn-ghost" onClick={() => { clearTimer(); setOverOpen(true); }}>Dépasser la limite</button>
                 )}
-                {manager && overOpen && (
+                {overOpen && (
                   <form className="cz-over" onSubmit={(e) => { e.preventDefault(); overLimit(res); }}>
                     <label htmlFor="cz-raison">Raison (obligatoire, notée dans l'historique)</label>
                     <input id="cz-raison" className="input" value={reason} maxLength={200} placeholder="Ex. : 2 achats séparés" onChange={(e) => setReason(e.target.value)} autoFocus />
                     <button type="submit" className="cz-btn cz-btn-light" disabled={busy || reason.trim().length < 3}>Ajouter 1 tampon hors limite</button>
                   </form>
                 )}
-                {!manager && <p className="cz-res-sub cz-small">Seul le gérant peut dépasser la limite du jour.</p>}
                 <button type="button" className="cz-btn cz-btn-main" onClick={backToScan} disabled={busy}>Retour au scan</button>
               </div>
             )}

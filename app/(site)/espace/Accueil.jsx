@@ -14,7 +14,8 @@ import { SkelKpis } from "./Squelette";
  */
 const monthOf = (s) => ({ visits: s.stats.visitsThisMonth, newCustomers: s.stats.newThisMonth, rewards: s.stats.rewardsThisMonth, total: s.stats.total, active30: s.stats.active30 });
 
-export default function Accueil({ me, today, refreshToday, guard, go, goScan, openClient, features, essentiel = false, upgrade = null }) {
+export default function Accueil({ me, today, refreshToday, guard, go, goScan, openClient, features, essentiel = false, upgrade = null, employee = false }) {
+  // Caisse (employé, 3 déc. 2026) : la journée seulement, ni chiffres du mois ni raccourcis du gérant
   // Déjà en mémoire (retour sur l'accueil) : affiché tout de suite, puis remis à jour
   const [month, setMonth] = useState(() => { const s = !essentiel && peek("stats"); return s?.ok ? monthOf(s) : null; });
   const [remaining, setRemaining] = useState(() => peek("notifications")?.remaining ?? null);
@@ -24,6 +25,7 @@ export default function Accueil({ me, today, refreshToday, guard, go, goScan, op
   }, [refreshToday]);
 
   useEffect(() => {
+    if (employee) return;
     let live = true;
     // Le mois en cours (adresse « stats ») et les messages restants : demandés EN MÊME TEMPS
     const notif = me.canNotify && !essentiel
@@ -41,7 +43,7 @@ export default function Accueil({ me, today, refreshToday, guard, go, goScan, op
       await notif;
     })();
     return () => { live = false; };
-  }, [guard, me.canNotify, essentiel]);
+  }, [guard, me.canNotify, essentiel, employee]);
 
   const hour = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date()));
   const hello = hour >= 18 || hour < 4 ? "Bonsoir" : "Bonjour";
@@ -92,7 +94,7 @@ export default function Accueil({ me, today, refreshToday, guard, go, goScan, op
         {today && today.events?.length === 0 && <p className="muted ec-small">Pas encore de passage aujourd'hui. Le premier client arrive bientôt ✨</p>}
       </section>
 
-      {month && (
+      {month && !employee && (
         <section className="ec-box">
           <div className="ec-box-head">
             <h2 className="ec-h">En {monthName}</h2>
@@ -107,7 +109,7 @@ export default function Accueil({ me, today, refreshToday, guard, go, goScan, op
         </section>
       )}
 
-      <nav className="ec-shortcuts" aria-label="Raccourcis">
+      {!employee && <nav className="ec-shortcuts" aria-label="Raccourcis">
         <button onClick={() => go("carte")}><Icon name="qr" size={22} /><b>Mon QR code comptoir</b><span>Affiche à imprimer, lien d'inscription</span></button>
         {me.canNotify && !essentiel && (
           <button onClick={() => go("notifs")}>
@@ -117,7 +119,7 @@ export default function Accueil({ me, today, refreshToday, guard, go, goScan, op
         )}
         {me.canNotify && !me.basic && !essentiel && <button onClick={() => go("offres")}><Icon name="gift" size={22} /><b>Créer une offre</b><span>Ex. : -20 % ce week-end</span></button>}
         <button onClick={() => go("programme")}><Icon name="edit" size={22} /><b>Mon programme</b><span>Cadeau, offres de bienvenue, heures boostées</span></button>
-      </nav>
+      </nav>}
       {upgrade}
     </div>
   );

@@ -66,18 +66,20 @@ const ROUTES = new Set([
   "caisse", "devices",
   // entrée Walty depuis le CRM (ticket à usage unique)
   "entree",
+  // caisses (3 déc. 2026) : connexion e-mail + code de la caisse, et rubrique « Caisses » du gérant
+  "login-caisse", "caisses",
 ]);
 /** Adresses en lecture seule (GET). */
 const GET_ONLY = new Set(["export"]);
 /** Adresses qui n'acceptent que POST (jamais de mot de passe dans une adresse GET). */
-const POST_ONLY = new Set(["login-password", "password", "login-gerant", "manual", "reset-complete", "caisse", "devices", "entree"]);
+const POST_ONLY = new Set(["login-password", "password", "login-gerant", "manual", "reset-complete", "caisse", "devices", "entree", "login-caisse"]);
 const COOKIE = "commercant_session";
 /** Preuve « gérant » (connexion par mot de passe), signée par le logiciel de cartes, liée au badge de session. */
 const ROLE_COOKIE = "commercant_role";
 /** Appareil mémorisé 90 jours (Walty Caisse), signé par le logiciel de cartes. */
 const DEVICE_COOKIE = "commercant_appareil";
 const COOKIES = [COOKIE, ROLE_COOKIE, DEVICE_COOKIE];
-const LOGIN_ROUTES = new Set(["login", "login-password", "login-gerant", "entree"]);
+const LOGIN_ROUTES = new Set(["login", "login-password", "login-gerant", "entree", "login-caisse"]);
 /** Adresses qui ne déclenchent jamais le renouvellement automatique de la session. */
 const NO_RENEW = new Set(["login", "login-password", "login-gerant", "logout", "reset-request", "reset-complete", "entree"]);
 

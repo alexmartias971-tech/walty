@@ -59,6 +59,7 @@ import MaCarte from "./MaCarte";
 import Programme from "./Programme";
 import ExportButton from "./Export";
 import Caisse from "./Caisse";
+import Caisses from "./Caisses";
 import InstallCard from "./Installer";
 import ScanKit from "./ScanKit";
 import { isStandalone, registerCaisseWorker } from "./installation";
@@ -106,6 +107,8 @@ const store = (key, session = false) => ({
 const lsToken = store(LS);
 const lsMode = store(LS_MODE);
 const lsLogin = store(LS_LOGIN);
+/** Dernière connexion sur cet appareil : « caisse » (e-mail + code de la caisse) ou gérant (3 déc. 2026). */
+const lsKind = store("walty-espace-connexion");
 const ssMust = store(SS_MUST, true);
 const lsGet = lsToken.get;
 const lsSet = lsToken.set;
@@ -273,6 +276,8 @@ export default function EspaceApp() {
     // unique, 2 minutes). Le ticket est effacé de l'adresse tout de suite, puis échangé contre une session « Walty » (rubriques du
     // gérant) qui remplace la connexion précédente de ce navigateur (un autre commerce, l'appareil mémorisé).
     const entree = reset ? null : /(?:^|[?#&])entree=([A-Za-z0-9_-]{40,64})(?![A-Za-z0-9_-])/.exec(`${search} ${hash}`)?.[1] || null;
+    // « Entrer dans la caisse » (CRM, 3 déc. 2026) : même ticket, cible « caisse » → la vue caisse de l'espace
+    const entreeCaisse = !!entree && /[?#&]cible=caisse(?![A-Za-z0-9_-])/.test(`${search} ${hash}`);
     if (entree) window.history.replaceState(null, "", pathname);
     const fromUrl = reset || entree ? null : readToken(`${search} ${hash}`);
     if (fromUrl) {
@@ -288,7 +293,7 @@ export default function EspaceApp() {
       setPhase("reset");
     } else if (entree) {
       setPhase("loading");
-      post("entree", { jeton: entree, cible: "gerant" }).then((r) => {
+      post("entree", { jeton: entree, cible: entreeCaisse ? "caisse" : "gerant" }).then((r) => {
         clearCache();
         ssMust.set(null);
         if (!r.ok) {
@@ -298,6 +303,12 @@ export default function EspaceApp() {
         // la session Walty ne dépend d'aucun lien d'accès gardé sur cet appareil ; les autres onglets de l'espace se rechargent
         annoncer();
         lsSet(null);
+        if (entreeCaisse) {
+          lsMode.set("pin");
+          setToken(null);
+          setVia("pin");
+          return load(null, "pin");
+        }
         lsMode.set("password");
         setToken(null);
         setVia("password");
@@ -391,6 +402,7 @@ export default function EspaceApp() {
     clearCache();
     annoncer();
     lsMode.set("password");
+    lsKind.set(null);
     lsLogin.set(login);
     setVia("password");
     setNotice("");
@@ -402,6 +414,20 @@ export default function EspaceApp() {
       tempPw.current = "";
     }
     load(token, "password");
+  }
+  /** Connexion réussie d'une caisse (e-mail du commerce + code de la caisse) : pas de lien d'accès sur cet appareil. */
+  function caisseIn(login) {
+    clearCache();
+    annoncer();
+    lsMode.set("pin");
+    lsKind.set("caisse");
+    lsLogin.set(login);
+    lsSet(null);
+    setToken(null);
+    ssMust.set(null);
+    setVia("pin");
+    setNotice("");
+    load(null, "pin");
   }
   /** Connexion réussie par code PIN. */
   function pinIn() {
@@ -470,7 +496,7 @@ export default function EspaceApp() {
           </div>
         </div>
       )}
-      {phase === "login" && <LoginScreen notice={notice} onIn={passwordIn} onQuick={quick} startForgot={forgotOpen} />}
+      {phase === "login" && <LoginScreen notice={notice} onIn={passwordIn} onCaisse={caisseIn} onQuick={quick} startForgot={forgotOpen} />}
       {phase === "reset" && <ResetScreen resetToken={resetTok.current} onDone={resetDone} onAgain={resetAgain} onCancel={resetCancel} />}
       {phase === "access" && <AccessScreen notice={notice} onLink={openLink} onPassword={pwOk ? toPassword : null} />}
       {phase === "pin" && (
@@ -540,17 +566,43 @@ function PasswordField({ id, label, value, onChange, autoComplete = "current-pas
 }
 
 /* ═════════════════════════ Connexion : e-mail (ou identifiant) + mot de passe ═════════════════════════ */
-function LoginScreen({ notice, onIn, onQuick, startForgot = false }) {
+function LoginScreen({ notice, onIn, onCaisse, onQuick, startForgot = false }) {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
+  // « Caisse » : l'e-mail du commerce + le code de la caisse (4 à 8 chiffres), retenu sur cet appareil (3 déc. 2026)
+  const [caisse, setCaisse] = useState(false);
+  const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(startForgot);
   const pwRef = useRef(null);
   // L'identifiant de la dernière connexion sur cet appareil (jamais le mot de passe)
-  useEffect(() => { const l = lsLogin.get(); if (l) setLogin(l); }, []);
+  useEffect(() => { const l = lsLogin.get(); if (l) setLogin(l); if (lsKind.get() === "caisse") setCaisse(true); }, []);
+
+  async function submitCaisse(e) {
+    e.preventDefault();
+    const l = login.trim().toLowerCase();
+    if (!l || !/^[0-9]{4,8}$/.test(code) || busy) return;
+    setBusy(true);
+    setError("");
+    const r = await post("login-caisse", { login: l, code });
+    setBusy(false);
+    if (!r.ok) {
+      setCode("");
+      if (r.unavailable) return setError("La connexion caisse arrive dans un instant : réessayez dans quelques minutes.");
+      return setError(r.error || "E-mail ou code incorrect.");
+    }
+    onCaisse(l);
+  }
+  function choose(c) {
+    setCaisse(c);
+    setError("");
+    setPassword("");
+    setCode("");
+  }
 
   async function submit(e) {
+    if (caisse) return submitCaisse(e);
     e.preventDefault();
     const l = login.trim().toLowerCase();
     if (!l || !password || busy) return;
@@ -574,9 +626,13 @@ function LoginScreen({ notice, onIn, onQuick, startForgot = false }) {
         <p className="ec-kicker">Espace commerçant</p>
         <h1 className="ec-title">Connectez-vous à votre espace</h1>
         {notice && <p className="ec-info" role="status">{notice}</p>}
+        <div className="ec-who" role="group" aria-label="Type de connexion">
+          <button type="button" className={caisse ? "" : "is-on"} aria-pressed={!caisse} onClick={() => choose(false)}>Gérant</button>
+          <button type="button" className={caisse ? "is-on" : ""} aria-pressed={caisse} onClick={() => choose(true)}>Caisse</button>
+        </div>
         <form onSubmit={submit} className="ec-form" noValidate>
           <div className="field">
-            <label htmlFor="ec-login">Adresse e-mail ou identifiant</label>
+            <label htmlFor="ec-login">{caisse ? "Adresse e-mail du commerce" : "Adresse e-mail ou identifiant"}</label>
             <input
               id="ec-login"
               className="input"
@@ -595,15 +651,34 @@ function LoginScreen({ notice, onIn, onQuick, startForgot = false }) {
             />
           </div>
           <div ref={pwRef}>
-            <PasswordField id="ec-password" label="Mot de passe" value={password} onChange={(v) => { setPassword(v); setError(""); }} autoFocus={!!lsLogin.get()} />
+            {caisse ? (
+              <div className="field">
+                <label htmlFor="ec-code">Code de la caisse</label>
+                <input
+                  id="ec-code"
+                  className="input ec-code-in"
+                  type="password"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  maxLength={8}
+                  value={code}
+                  onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 8)); setError(""); }}
+                  autoFocus={!!lsLogin.get()}
+                />
+                <p className="field-hint">Le code donné par le gérant (4 à 8 chiffres).</p>
+              </div>
+            ) : (
+              <PasswordField id="ec-password" label="Mot de passe" value={password} onChange={(v) => { setPassword(v); setError(""); }} autoFocus={!!lsLogin.get()} />
+            )}
           </div>
           {error && <p className="ec-alert" role="alert">{error}</p>}
-          <button className="btn btn-primary btn-lg ec-full" disabled={busy || !login.trim() || !password}>{busy ? "Connexion…" : "Se connecter"}</button>
-          <p className="field-hint ec-center-text">Cet appareil reste connecté 90 jours (« Quitter » pour l'oublier).</p>
+          <button className="btn btn-primary btn-lg ec-full" disabled={busy || !login.trim() || (caisse ? code.length < 4 : !password)}>{busy ? "Connexion…" : caisse ? "Ouvrir la caisse" : "Se connecter"}</button>
+          <p className="field-hint ec-center-text">{caisse ? "Cet appareil reste connecté 90 jours (si le code change, on le retape)." : "Cet appareil reste connecté 90 jours (« Quitter » pour l'oublier)."}</p>
         </form>
-        <button type="button" className="ec-linkbtn" aria-expanded={forgot} onClick={() => setForgot((f) => !f)}>Mot de passe oublié ?</button>
-        {forgot && <ForgotForm initialEmail={login.includes("@") ? login.trim().toLowerCase() : ""} />}
-        <button type="button" className="ec-linkbtn ec-quick" onClick={onQuick}>Connexion rapide (employé en caisse) : lien + code PIN</button>
+        {!caisse && <button type="button" className="ec-linkbtn" aria-expanded={forgot} onClick={() => setForgot((f) => !f)}>Mot de passe oublié ?</button>}
+        {!caisse && forgot && <ForgotForm initialEmail={login.includes("@") ? login.trim().toLowerCase() : ""} />}
+        {caisse && <p className="faint ec-center-text">Code oublié ? Le gérant le change dans son espace, onglet « Caisses ».</p>}
         <p className="faint ec-help">
           Pas encore client ? <Link href="/contact" className="text-link">Réserver une démo</Link>
         </p>
@@ -995,15 +1070,16 @@ const SECTIONS = [
   { id: "historique", label: "Historique", icon: "clock", main: true, v13: true },
   { id: "carte", label: "Ma carte", icon: "wallet" },
   { id: "programme", label: "Mon programme", icon: "edit" },
+  { id: "caisses", label: "Caisses", icon: "receipt", gerant: true },
   { id: "chiffres", label: "Chiffres", icon: "chart", tout: true },
   { id: "offres", label: "Offres", icon: "gift", full: true, tout: true },
   { id: "notifs", label: "Messages", icon: "bell", needs: "canNotify", tout: true },
 ];
-/* tout: true = rubrique de la formule Tout compris (masquée pour la formule Essentiel). */
+/* tout: true = rubrique de la formule Tout compris (masquée pour la formule Essentiel). gerant: true = gérant seulement. */
 /** Rubrique du menu sans onglet : « Changer mon mot de passe » (compte du gérant). */
 const PASSWORD = { id: "motdepasse", label: "Mot de passe et appareils", icon: "shield" };
-/** Ce qu'un employé (code PIN) voit : le scanner (QR code seulement) et les clients en lecture seule. */
-const EMPLOYEE_SECTIONS = new Set(["scan", "clients"]);
+/** Ce qu'une caisse (employé : e-mail + code, ou lien + code PIN) voit : accueil, scanner, clients (lecture seule) et historique. */
+const EMPLOYEE_SECTIONS = new Set(["accueil", "scan", "clients", "historique"]);
 
 /** La journée en cours (accueil ET historique du jour : même adresse, donc même mémoire). */
 const todayKey = () => `history?day=${gpToday()}&type=all`;
@@ -1017,18 +1093,18 @@ function Dashboard({ me, onLogout, onExpired, onProgramSaved }) {
   const showPassword = me.role === "legacy" ? me.via === "password" : !!me.password;
   // Ancienne session ouverte par mot de passe avant la mise à jour : pas encore la preuve « gérant »
   const staleManager = employee && me.via === "password";
-  const [tab, setTab] = useState(employee ? "scan" : "accueil");
+  const [tab, setTab] = useState("accueil");
   const [toast, setToast] = useState("");
   const [more, setMore] = useState(false);
   const [clientId, setClientId] = useState(null);
   const [scanAuto, setScanAuto] = useState(false);
-  const [today, setToday] = useState(() => (employee ? null : peek(todayKey())));
+  const [today, setToday] = useState(() => peek(todayKey()));
   // Mode caisse : ouvert d'office par l'application installée ou par /espace?caisse=1
   const [caisse, setCaisse] = useState(() => isStandalone() || wantsCaisse());
   // v13 : null = on ne sait pas encore, false = adresses card / program / history… pas encore installées
   const [v13, setV13] = useState(null);
 
-  const sections = SECTIONS.filter((t) => (!t.needs || me[t.needs]) && !(t.full && me.basic) && !(t.v13 && v13 === false) && !(t.tout && essentiel) && (!employee || EMPLOYEE_SECTIONS.has(t.id)));
+  const sections = SECTIONS.filter((t) => (!t.needs || me[t.needs]) && !(t.full && me.basic) && !(t.v13 && v13 === false) && !(t.tout && essentiel) && !(t.gerant && !manager) && (!employee || EMPLOYEE_SECTIONS.has(t.id)));
   const upgrade = essentiel && !employee;
   // Barre du bas (téléphone) : 4 rubriques + « Plus »
   const main = sections.filter((t) => t.main);
@@ -1053,13 +1129,12 @@ function Dashboard({ me, onLogout, onExpired, onProgramSaved }) {
   // La journée en cours (accueil) : sert aussi à savoir si les adresses de la v13 sont installées.
   // Même adresse que l'historique du jour : la rubrique « Historique » s'ouvre tout de suite.
   const refreshToday = useCallback(async () => {
-    if (employee) return; // l'historique est réservé au gérant
     await swr(todayKey(), (r) => {
       if (!guard(r)) return;
       if (r.unavailable) { setV13(false); setToday(null); return; }
       if (r.ok) { setV13(true); setToday(r); }
     });
-  }, [guard, employee]);
+  }, [guard]);
   // (appelée par l'accueil, la première rubrique affichée)
 
   // Rapidité : juste après la connexion, les rubriques les plus probables sont chargées en arrière-plan,
@@ -1131,7 +1206,7 @@ function Dashboard({ me, onLogout, onExpired, onProgramSaved }) {
         <Link href="/" prefetch={false} className="ec-top-mark" aria-label="Walty, accueil du site"><LogoMark size={34} /></Link>
         <div className="ec-top-biz">
           <b>{bizName}</b>
-          <span>{me.admin ? "Accès Walty (admin)" : me.label || "Connecté"}</span>
+          <span>{me.admin ? "Accès Walty (admin)" : employee ? `${me.label || "Caisse"} (Walty caisse)` : me.label || "Connecté"}</span>
         </div>
         <button className="ec-top-scan" onClick={goScan} aria-label="Scanner une carte"><Icon name="qr" size={18} /> <span>Scanner</span></button>
         <button className="ec-top-out" onClick={onLogout} aria-label="Quitter"><Icon name="logout" size={18} /> <span>Quitter</span></button>
@@ -1154,16 +1229,17 @@ function Dashboard({ me, onLogout, onExpired, onProgramSaved }) {
             </div>
           )}
           {current.id !== "accueil" && <h1 className="ec-page-title">{current.label}</h1>}
-          {current.id === "accueil" && <Accueil me={me} today={today} refreshToday={refreshToday} guard={guard} go={go} goScan={goScan} openClient={openClient} features={{ v13 }} essentiel={essentiel} upgrade={upgrade ? <UpgradeCard me={me} wide /> : null} />}
+          {current.id === "accueil" && <Accueil me={me} today={today} refreshToday={refreshToday} guard={guard} go={go} goScan={goScan} openClient={openClient} features={{ v13 }} essentiel={essentiel} employee={employee} upgrade={upgrade ? <UpgradeCard me={me} wide /> : null} />}
           {current.id === "scan" && <Scanner guard={guard} manager={manager} employee={employee} autoStart={scanAuto} onAutoStarted={() => setScanAuto(false)} onDone={refreshToday} onCaisse={openCaisse} />}
           {current.id === "clients" && <Clients guard={guard} say={say} program={me.program} clientId={clientId} openClient={openClient} readOnly={employee} badges={me.role !== "legacy"} exportable={manager} manager={manager} />}
           {current.id === "historique" && <Historique guard={guard} say={say} openClient={openClient} mode={me.program?.mode} onChanged={refreshToday} badges={me.role !== "legacy"} exportable={manager} />}
           {current.id === "carte" && <MaCarte me={me} guard={guard} say={say} />}
+          {current.id === "caisses" && manager && <Caisses guard={guard} say={say} />}
           {current.id === "programme" && <Programme me={me} guard={guard} say={say} onSaved={onProgramSaved} />}
           {current.id === "chiffres" && <Chiffres guard={guard} program={me.program} />}
           {current.id === "offres" && <Offres guard={guard} say={say} canSend={me.canNotify} />}
           {current.id === PASSWORD.id && showPassword && <MotDePasse guard={guard} say={say} manager={manager} />}
-          {current.id === "notifs" && me.canNotify && <Notifications guard={guard} say={say} max={me.maxNotificationsPerWeek} manager={manager} ideas={/sorbet|glace/i.test(me.program?.reward_description || "") ? IDEAS_GLACE : IDEAS} business={{ name: me.business?.name || "Votre commerce", logo_url: me.business?.logo_url || null }} />}
+          {current.id === "notifs" && me.canNotify && <Notifications guard={guard} say={say} max={me.maxNotificationsPerWeek} manager={manager} admin={!!me.admin} ideas={/sorbet|glace/i.test(me.program?.reward_description || "") ? IDEAS_GLACE : IDEAS} business={{ name: me.business?.name || "Votre commerce", logo_url: me.business?.logo_url || null }} />}
         </main>
       </div>
 
@@ -1542,7 +1618,8 @@ function Scanner({ guard, manager = false, employee = false, autoStart, onAutoSt
   const who = manual || (card?.customer_id ? { id: card.customer_id, first: card.first_name } : null);
   const stamp = () => (manual ? ask("Vous ajoutez un tampon", () => sendManual("stamp")) : send("stamp"));
   const redeem = () => (manual ? ask("Vous validez le cadeau remis", () => sendManual("redeem")) : send("redeem"));
-  const overForm = card?.mode === "stamps" && limit && manager && who && !card.reward_ready;
+  // Hors limite : toutes les caisses (raison obligatoire, notée et visible du gérant dans « Caisses »), 3 déc. 2026
+  const overForm = card?.mode === "stamps" && limit && who && !card.reward_ready;
 
   return (
     <div className="ec-panel">
@@ -1621,14 +1698,13 @@ function Scanner({ guard, manager = false, employee = false, autoStart, onAutoSt
               ) : (
                 <>
                   <button disabled className="btn btn-primary btn-lg ec-full ec-stamp-btn">{limit ? "Limite du jour atteinte" : v && !v.program_active ? "Carte en pause" : "Tampon impossible"}</button>
-                  {limit && !manager && <p className="field-hint ec-center-text">Seul le gérant peut dépasser la limite du jour (connexion par e-mail et mot de passe).</p>}
                 </>
               )}
               {overForm && (
                 <div className="ec-over">
                   <label className="ec-over-check">
                     <input type="checkbox" checked={overOn} onChange={(e) => setOverOn(e.target.checked)} />
-                    <span>Dépasser la limite du jour pour ce client (exceptionnel, gérant)</span>
+                    <span>Dépasser la limite du jour pour ce client (exceptionnel)</span>
                   </label>
                   {overOn && (
                     <form className="field" onSubmit={(e) => {
@@ -2249,7 +2325,7 @@ const gpLocal = (t) => new Date(t - 4 * 3600e3).toISOString().slice(0, 16);
 const OVER_WARNING =
   "Attention : trop de messages peuvent être bloqués par Google (pas plus de 3 par carte en 24 h) et vos clients risquent de couper les notifications ou de supprimer la carte. Nous conseillons 1 message par semaine.";
 
-function Notifications({ guard, say, business, max, manager = false, ideas = IDEAS }) {
+function Notifications({ guard, say, business, max, manager = false, admin = false, ideas = IDEAS }) {
   const cached = peek("notifications");
   const [list, setList] = useState(cached?.notifications ?? null);
   const [info, setInfo] = useState(cached);
@@ -2266,6 +2342,8 @@ function Notifications({ guard, say, business, max, manager = false, ideas = IDE
   const [warnOpen, setWarnOpen] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const [over, setOver] = useState(false);
+  // 3 déc. 2026 : le gérant confirme avec SON mot de passe (l'entrée Walty, sans mot de passe, coche « J'ai compris »)
+  const [pw, setPw] = useState("");
 
   const load = useCallback(async () => {
     await swr("notifications", (r) => {
@@ -2296,6 +2374,7 @@ function Notifications({ guard, say, business, max, manager = false, ideas = IDE
     setOver(false);
     setWarnOpen(false);
     setUnderstood(false);
+    setPw("");
   }
   async function send() {
     setBusy(true);
@@ -2306,11 +2385,17 @@ function Notifications({ guard, say, business, max, manager = false, ideas = IDE
       sendAt: when === "later" ? at : undefined,
       repeatEveryDays: when === "later" && repeat && !over ? every : null,
       repeatUntil: when === "later" && repeat && !over && until ? `${until}T23:59` : null,
-      ...(over ? { override: true, understood: true } : {}),
+      ...(over ? { override: true, understood: true, ...(admin ? {} : { password: pw }) } : {}),
     });
     setBusy(false);
     if (!guard(r)) return;
     setConfirm(false);
+    if (!r.ok && over && !admin && /mot de passe|essais/i.test(r.error || "")) {
+      // mauvais mot de passe : on le redemande, le message reste écrit
+      setOver(false);
+      setPw("");
+      setWarnOpen(true);
+    }
     if (!r.ok) return setError(r.error || "Le message n'a pas pu être enregistré.");
     say(r.sentNow ? (r.overLimit ? "Message envoyé (au-delà de la limite) ✓" : "Message envoyé ✓") : "Message programmé ✓");
     // plus de 3 messages en 24 h : Google (Android) peut ne pas l'afficher, Apple l'affiche
@@ -2359,12 +2444,16 @@ function Notifications({ guard, say, business, max, manager = false, ideas = IDE
           {warnOpen && !over && (
             <div className="ec-warning" role="alertdialog" aria-labelledby="ec-warn-t">
               <p id="ec-warn-t"><strong>Attention :</strong> {OVER_WARNING.replace(/^Attention : /, "")}</p>
-              <label className="ec-over-check">
-                <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-                <span>J'ai compris</span>
-              </label>
+              {admin ? (
+                <label className="ec-over-check">
+                  <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+                  <span>J'ai compris</span>
+                </label>
+              ) : (
+                <PasswordField id="ec-over-pw" label="Votre mot de passe, pour confirmer" value={pw} onChange={(v) => { setPw(v); setError(""); }} autoFocus />
+              )}
               <div className="ec-inline">
-                <button type="button" className="btn btn-primary" disabled={!understood} onClick={() => { setOver(true); setWarnOpen(false); setRepeat(false); }}>
+                <button type="button" className="btn btn-primary" disabled={admin ? !understood : !pw} onClick={() => { setOver(true); setWarnOpen(false); setRepeat(false); }}>
                   Continuer
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={resetOver}>Annuler</button>

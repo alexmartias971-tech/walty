@@ -544,3 +544,23 @@ div.ec-forgot { display: grid; gap: 8px; }
 .ec-impact { display: grid; gap: 6px; margin-top: 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255, 196, 0, .45); background: rgba(255, 196, 0, .08); font-size: 14.5px; font-weight: 700; line-height: 1.45; }
 .ec-impact p { margin: 0; }
 .ec-impact strong { color: #ffd66b; }
+
+/* Connexion : Gérant ou Caisse (3 déc. 2026) */
+.ec-who { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; padding: 4px; margin: 2px 0 4px; border-radius: 99px; border: 1px solid var(--line-strong); }
+.ec-who button { min-height: 44px; border: 0; border-radius: 99px; background: transparent; color: var(--muted); font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
+.ec-who button.is-on { background: var(--inv-bg); color: var(--inv-ink); }
+.ec-who button:focus-visible { outline: 2.5px solid var(--crepuscule); outline-offset: 2px; }
+.ec-code-in { letter-spacing: .3em; font-size: 20px; text-align: center; }
+
+/* Caisses du gérant (3 déc. 2026) */
+.ec-caisses { display: grid; gap: 14px; }
+.ec-share { position: relative; display: grid; gap: 6px; }
+.ec-share::before { content: ""; height: 8px; border-radius: 99px; background: var(--tint); grid-area: 1 / 1; }
+.ec-share i { grid-area: 1 / 1; height: 8px; border-radius: 99px; background: var(--flamboyant); min-width: 4px; }
+.ec-share span { font-size: 13px; font-weight: 700; color: var(--muted); }
+.ec-caisse-btns { flex-wrap: wrap; }
+.ec-overlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ec-overlist li { display: grid; gap: 2px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--tint); }
+.ec-overlist b { font-size: 15px; }
+.ec-overlist span { font-size: 14.5px; }
+.ec-overlist em { font-style: normal; font-size: 13px; color: var(--faint); }
