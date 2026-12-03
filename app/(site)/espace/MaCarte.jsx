@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
 import { site } from "@/lib/site.config";
-import { api, copyText, download, fileSlug, initials, peek, programLine, swr } from "./outils";
+import { api, copyText, download, fileSlug, initials, peek, post, programLine, swr } from "./outils";
 import Squelette from "./Squelette";
 
 const STEPS = ["Scannez ce QR code avec l'appareil photo", "Indiquez votre prénom", "Ajoutez la carte à votre téléphone"];
@@ -108,7 +108,7 @@ export default function MaCarte({ me, guard, say }) {
           )}
         </section>
 
-        {me.role === "gerant" && <Proche />}
+        {me.role === "gerant" && <Proche say={say} />}
 
         <section className="ec-box" aria-labelledby="ec-qr-h">
           <h2 id="ec-qr-h" className="ec-h">QR code du comptoir</h2>
@@ -176,27 +176,112 @@ const MODELES = [
   ["iphone", "iPhone", "Sur iPhone, dans Apple Wallet."],
   ["android", "Android", "Sur Android, dans Google Wallet."],
 ];
-/** « Notification à 100 m » (gérant seulement, 3 déc. 2026) : ouvre la page « Vos emplacements » pour toucher ses emplacements sur une carte. */
-function Proche() {
+/** « Notification à 100 m » (gérant seulement, 3 déc. 2026, IFC et ses 2 roulottes) : Activée / Coupée, un emplacement par
+ *  roulotte posé avec le GPS du téléphone (« Je suis ici », sur place), les horaires d'ouverture (rien hors horaires), et la carte
+ *  du CRM pour corriger un point à la main. */
+const JOURS = [[1, "Lundi"], [2, "Mardi"], [3, "Mercredi"], [4, "Jeudi"], [5, "Vendredi"], [6, "Samedi"], [0, "Dimanche"]];
+const hm = (p, k) => (!p ? "" : p.slice(k, k + 4) === "2400" ? "00:00" : `${p.slice(k, k + 2)}:${p.slice(k + 2, k + 4)}`);
+function Proche({ say }) {
   const [r, setR] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [extra, setExtra] = useState(0); // emplacements ajoutés, pas encore posés
+  const [h, setH] = useState(null); // horaires en cours de saisie : 7 cases { on, de, a }
   useEffect(() => {
     let on = true;
     api("lieux").then((x) => on && setR(x));
     return () => { on = false; };
   }, []);
+  const send = async (body, ok) => {
+    setBusy(body.action + (body.i ?? ""));
+    const x = await post("lieux", body);
+    setBusy("");
+    if (!x.ok) return say?.(x.error || "Pas enregistré : réessayez.");
+    setR(x);
+    say?.(ok);
+    return x;
+  };
+  const ici = (i, nom) => {
+    if (!navigator.geolocation) return say?.("Ce téléphone ne donne pas sa position.");
+    setBusy(`ici${i}`);
+    navigator.geolocation.getCurrentPosition(
+      async (p) => {
+        const m = Math.round(p.coords.accuracy || 0);
+        if (m > 60 && !window.confirm(`Position peu précise (à ${m} m près). Pour mieux faire : sortez, activez la localisation précise, puis réessayez.\n\nEnregistrer quand même ce point ?`)) return setBusy("");
+        const x = await send({ action: "ici", i, n: nom, a: p.coords.latitude, o: p.coords.longitude }, `« ${nom} » est enregistré ici (à ${m} m près) ✓`);
+        if (x && i >= (r?.lieux?.length || 0)) setExtra((n) => Math.max(0, n - 1));
+      },
+      (e) => {
+        setBusy("");
+        say?.(e.code === 1 ? "Position refusée : autorisez la localisation pour walty.fr dans les réglages du téléphone, puis réessayez." : "Position introuvable : réessayez dehors, dans quelques secondes.");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  };
+  const lieux = r?.lieux || [];
+  const lignes = [...lieux, ...Array.from({ length: extra }, (_, k) => ({ n: `Roulotte ${lieux.length + k + 1}`, a: null }))].slice(0, 6);
+  const edit = h || JOURS.map(([d]) => { const p = r?.horaires?.[d] ?? "1000-1900"; return { on: !r?.horaires || !!r.horaires[d], de: hm(p, 0) || "10:00", a: hm(p, 5) || "19:00" }; });
+  const editH = (k, patch) => setH(JOURS.map(([d], j) => (j === k ? { ...edit[j], ...patch } : edit[j])));
+  const saveH = async (tout) => {
+    let cases = null;
+    if (!tout) {
+      cases = Array(7).fill("");
+      JOURS.forEach(([d], j) => { if (edit[j].on) cases[d] = `${edit[j].de.replace(":", "")}-${edit[j].a === "00:00" ? "2400" : edit[j].a.replace(":", "")}`; });
+    }
+    const x = await send({ action: "horaires", h: cases }, tout ? "La notification marche à toute heure ✓" : "Horaires enregistrés ✓ La notification ne part que pendant l'ouverture.");
+    if (x) setH(null);
+  };
   return (
-    <section className="ec-box">
+    <section className="ec-box ec-proche">
       <div className="ec-box-head">
         <h2 className="ec-h">Notification à 100 m</h2>
         {r?.ok && <span className={r.actif ? "chip chip-lagon" : "chip"}>{r.actif ? "Activée" : "Coupée"}</span>}
       </div>
-      <p className="muted ec-small">Quand un client passe à moins de 100 m de votre commerce, sa carte de fidélité s'affiche sur l'écran de son téléphone.</p>
+      <p className="muted ec-small">Quand un client passe à moins de 100 m d'une roulotte, sa carte de fidélité s'affiche sur l'écran de son téléphone, avec votre message.</p>
       {!r ? <p className="faint">Chargement…</p> : !r.ok ? <p className="ec-info">{r.error || "Indisponible pour le moment."}</p> : (
         <>
-          {r.actif && <p className="faint">{r.nb > 1 ? `${r.nb} emplacements enregistrés.` : "1 emplacement enregistré."}</p>}
-          <div className="ec-actions">
-            <a className="btn btn-primary" href={r.lien} target="_blank" rel="noopener"><Icon name="pin" size={18} /> {r.actif ? "Modifier mes emplacements" : "Placer mes emplacements"}</a>
+          {lieux.length > 0 && (
+            <label className="ec-switch">
+              <input type="checkbox" checked={r.actif} disabled={!!busy} onChange={() => send({ action: "actif", on: !r.actif }, r.actif ? "Notification à 100 m coupée." : "Notification à 100 m activée ✓")} />
+              <span>
+                <b>{r.actif ? "Notification activée" : "Notification coupée"}</b>
+                <em>{r.actif ? (r.horaires && !r.ouvert ? "En pause en ce moment : vous êtes fermé (voir les horaires)." : "Les cartes de vos clients connaissent vos emplacements.") : "Cochez pour la rallumer."}</em>
+              </span>
+            </label>
+          )}
+          <h3 className="ec-h3">Vos emplacements</h3>
+          <p className="faint ec-small">Sur place, touchez « Je suis ici » : le point GPS de votre téléphone devient l'emplacement.</p>
+          <ol className="ec-lieux">
+            {lignes.map((l, i) => (
+              <li key={i}>
+                <span className="ec-lieu-num">{i + 1}</span>
+                <span className="ec-lieu-nom"><b>{l.n}</b><em>{l.a != null ? "Placé ✓" : "À placer"}</em></span>
+                <button type="button" className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => ici(i, l.n)}>
+                  <Icon name="pin" size={16} /> {busy === `ici${i}` ? "Position…" : "Je suis ici"}
+                </button>
+                {l.a != null && <button type="button" className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => window.confirm(`Retirer « ${l.n} » ?`) && send({ action: "retirer", i }, `« ${l.n} » retiré.`)}>Retirer</button>}
+              </li>
+            ))}
+          </ol>
+          {lignes.length < 6 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExtra((n) => n + 1)}>+ Ajouter un emplacement</button>}
+          {r.message && <p className="faint ec-small">Message affiché : « {r.message} »</p>}
+
+          <h3 className="ec-h3">Horaires d'ouverture</h3>
+          <p className="faint ec-small">{r.horaires ? "La notification ne part que pendant ces horaires (heure de Guadeloupe)." : "Pour l'instant, la notification marche à toute heure. Réglez vos horaires pour qu'elle ne parte que quand vous êtes ouvert."}</p>
+          <div className="ec-horaires">
+            {JOURS.map(([d, nom], j) => (
+              <div key={d} className={edit[j].on ? "" : "is-off"}>
+                <label><input type="checkbox" checked={edit[j].on} onChange={(e) => editH(j, { on: e.target.checked })} /> {nom}</label>
+                {edit[j].on ? (
+                  <span><input className="input" type="time" step="900" value={edit[j].de} aria-label={`${nom} : ouverture`} onChange={(e) => editH(j, { de: e.target.value })} /> à <input className="input" type="time" step="900" value={edit[j].a} aria-label={`${nom} : fermeture`} onChange={(e) => editH(j, { a: e.target.value })} /></span>
+                ) : <em>Fermé</em>}
+              </div>
+            ))}
           </div>
+          <div className="ec-actions">
+            <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => saveH(false)}>Enregistrer les horaires</button>
+            {r.horaires && <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => saveH(true)}>À toute heure</button>}
+          </div>
+          <p className="faint ec-small">Corriger un point à la main : <a href={r.lien} target="_blank" rel="noopener">placer mes emplacements sur une carte</a>.</p>
         </>
       )}
     </section>
