@@ -54,7 +54,7 @@ export default function Caisses({ guard, say }) {
         <section key={c.id} className="ec-box ec-caisse">
           <div className="ec-box-head">
             <h2 className="ec-h">{c.gerant ? "Vous (gérant)" : c.label}{!c.is_active && <span className="faint"> · désactivée</span>}</h2>
-            <span className="faint ec-small">{c.last_used_at ? `Ouverte ${fmtAgo(c.last_used_at)}` : "Jamais ouverte"}</span>
+            <span className="faint ec-small">{c.last_used_at ? `Ouverte ${fmtAgo(c.last_used_at).toLowerCase()}` : "Jamais ouverte"}</span>
           </div>
           <div className="ec-kpis ec-kpis-3">
             <Tile label="Aujourd'hui" value={c.today} />

@@ -554,6 +554,7 @@ div.ec-forgot { display: grid; gap: 8px; }
 
 /* Caisses du gérant (3 déc. 2026) */
 .ec-caisses { display: grid; gap: 14px; }
+.ec-caisses .ec-kpis { grid-template-columns: repeat(3, 1fr); }
 .ec-share { position: relative; display: grid; gap: 6px; }
 .ec-share::before { content: ""; height: 8px; border-radius: 99px; background: var(--tint); grid-area: 1 / 1; }
 .ec-share i { grid-area: 1 / 1; height: 8px; border-radius: 99px; background: var(--flamboyant); min-width: 4px; }
