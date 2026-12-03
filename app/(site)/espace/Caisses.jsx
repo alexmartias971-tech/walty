@@ -6,7 +6,8 @@ import { fmtAgo, fmtDateTime, invalidate, peek, post, swr } from "./outils";
 
 /**
  * « Caisses » (gérant, 3 déc. 2026) : les passages de chaque caisse (aujourd'hui, 7 jours, 30 jours) pour les comparer,
- * le nom et le code de chaque caisse, l'ajout d'une caisse, et les derniers tampons « hors limite » (avec la raison).
+ * le nom et le code de chaque caisse, ouverte / fermée (fermée : plus de scan, rien n'est envoyé aux clients),
+ * l'ajout d'une caisse, et les derniers tampons « hors limite » (avec la raison).
  * Une caisse se connecte sur walty.fr/espace, onglet « Caisse » : l'e-mail du commerce + le code de SA caisse.
  */
 export default function Caisses({ guard, say }) {
@@ -53,8 +54,11 @@ export default function Caisses({ guard, say }) {
       {list.map((c) => (
         <section key={c.id} className="ec-box ec-caisse">
           <div className="ec-box-head">
-            <h2 className="ec-h">{c.gerant ? "Vous (gérant)" : c.label}{!c.is_active && <span className="faint"> · désactivée</span>}</h2>
-            <span className="faint ec-small">{c.last_used_at ? `Ouverte ${fmtAgo(c.last_used_at).toLowerCase()}` : "Jamais ouverte"}</span>
+            <h2 className="ec-h">
+              {c.gerant ? "Vous (gérant)" : c.label}{!c.is_active && <span className="faint"> · désactivée</span>}
+              {!c.gerant && c.is_active && <span className={`chip ${c.ferme ? "chip-orange" : "chip-lagon"} ec-etat`}>{c.ferme ? "Fermée" : "Ouverte"}</span>}
+            </h2>
+            <span className="faint ec-small">{c.last_used_at ? `Utilisée ${fmtAgo(c.last_used_at).toLowerCase()}` : "Jamais utilisée"}</span>
           </div>
           <div className="ec-kpis ec-kpis-3">
             <Tile label="Aujourd'hui" value={c.today} />
@@ -66,6 +70,15 @@ export default function Caisses({ guard, say }) {
               <i style={{ width: `${(c.month / total) * 100}%` }} />
               <span>{Math.round((c.month / total) * 100)} % des passages (30 j){c.over_month ? ` · ${c.over_month} hors limite` : ""}</span>
             </div>
+          )}
+          {!c.gerant && c.is_active && (
+            <label className="ec-switch">
+              <input type="checkbox" checked={!c.ferme} onChange={() => save({ id: c.id, ferme: !c.ferme })} />
+              <span>
+                <b>{c.ferme ? "Caisse fermée" : "Caisse ouverte"}</b>
+                <em>{c.ferme ? "Plus personne ne scanne avec cette caisse. Cochez pour la rouvrir." : "Décochez pour la fermer (le soir, un jour de repos…)."} Les clients ne sont pas prévenus.</em>
+              </span>
+            </label>
           )}
           {!c.gerant && c.is_active && (
             edit?.id === c.id ? (
@@ -159,7 +172,7 @@ function CaisseForm({ field, label = "", onSave, onCancel }) {
             onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 8)); setError(""); }}
             autoFocus={!askName}
           />
-          <p className="field-hint">4 à 8 chiffres, différent des autres caisses. Les téléphones déjà connectés devront le retaper.</p>
+          <p className="field-hint">4 à 8 chiffres. Le même code peut servir à plusieurs caisses : l'employé choisit ensuite la sienne. Les téléphones déjà connectés devront le retaper.</p>
         </div>
       )}
       {error && <p className="ec-alert" role="alert">{error}</p>}

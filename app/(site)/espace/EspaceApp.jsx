@@ -572,6 +572,7 @@ function LoginScreen({ notice, onIn, onCaisse, onQuick, startForgot = false }) {
   // « Caisse » : l'e-mail du commerce + le code de la caisse (4 à 8 chiffres), retenu sur cet appareil (3 déc. 2026)
   const [caisse, setCaisse] = useState(false);
   const [code, setCode] = useState("");
+  const [pick, setPick] = useState(null); // même code pour plusieurs caisses : la liste à choisir
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(startForgot);
@@ -579,15 +580,17 @@ function LoginScreen({ notice, onIn, onCaisse, onQuick, startForgot = false }) {
   // L'identifiant de la dernière connexion sur cet appareil (jamais le mot de passe)
   useEffect(() => { const l = lsLogin.get(); if (l) setLogin(l); if (lsKind.get() === "caisse") setCaisse(true); }, []);
 
-  async function submitCaisse(e) {
-    e.preventDefault();
+  async function submitCaisse(e, id) {
+    e?.preventDefault();
     const l = login.trim().toLowerCase();
     if (!l || !/^[0-9]{4,8}$/.test(code) || busy) return;
     setBusy(true);
     setError("");
-    const r = await post("login-caisse", { login: l, code });
+    const r = await post("login-caisse", { login: l, code, ...(id ? { caisse: id } : {}) });
     setBusy(false);
+    if (r.choose && r.caisses?.length) return setPick(r.caisses);
     if (!r.ok) {
+      setPick(null);
       setCode("");
       if (r.unavailable) return setError("La connexion caisse arrive dans un instant : réessayez dans quelques minutes.");
       return setError(r.error || "E-mail ou code incorrect.");
@@ -596,6 +599,7 @@ function LoginScreen({ notice, onIn, onCaisse, onQuick, startForgot = false }) {
   }
   function choose(c) {
     setCaisse(c);
+    setPick(null);
     setError("");
     setPassword("");
     setCode("");
@@ -630,6 +634,18 @@ function LoginScreen({ notice, onIn, onCaisse, onQuick, startForgot = false }) {
           <button type="button" className={caisse ? "" : "is-on"} aria-pressed={!caisse} onClick={() => choose(false)}>Gérant</button>
           <button type="button" className={caisse ? "is-on" : ""} aria-pressed={caisse} onClick={() => choose(true)}>Caisse</button>
         </div>
+        {pick ? (
+          <div className="ec-form ec-pick" role="group" aria-labelledby="ec-pick-h">
+            <p id="ec-pick-h" className="ec-h">Quelle caisse ouvrez-vous ?</p>
+            {pick.map((c) => (
+              <button key={c.id} type="button" className="btn btn-primary btn-lg ec-full" disabled={busy} onClick={() => submitCaisse(null, c.id)}>
+                <Icon name="receipt" size={18} /> {c.label}
+              </button>
+            ))}
+            {error && <p className="ec-alert" role="alert">{error}</p>}
+            <button type="button" className="ec-linkbtn" onClick={() => { setPick(null); setCode(""); }}>Retour</button>
+          </div>
+        ) : (
         <form onSubmit={submit} className="ec-form" noValidate>
           <div className="field">
             <label htmlFor="ec-login">{caisse ? "Adresse e-mail du commerce" : "Adresse e-mail ou identifiant"}</label>
@@ -676,6 +692,7 @@ function LoginScreen({ notice, onIn, onCaisse, onQuick, startForgot = false }) {
           <button className="btn btn-primary btn-lg ec-full" disabled={busy || !login.trim() || (caisse ? code.length < 4 : !password)}>{busy ? "Connexion…" : caisse ? "Ouvrir la caisse" : "Se connecter"}</button>
           <p className="field-hint ec-center-text">{caisse ? "Cet appareil reste connecté 90 jours (si le code change, on le retape)." : "Cet appareil reste connecté 90 jours (« Quitter » pour l'oublier)."}</p>
         </form>
+        )}
         {!caisse && <button type="button" className="ec-linkbtn" aria-expanded={forgot} onClick={() => setForgot((f) => !f)}>Mot de passe oublié ?</button>}
         {!caisse && forgot && <ForgotForm initialEmail={login.includes("@") ? login.trim().toLowerCase() : ""} />}
         {caisse && <p className="faint ec-center-text">Code oublié ? Le gérant le change dans son espace, onglet « Caisses ».</p>}

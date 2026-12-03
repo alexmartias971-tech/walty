@@ -565,3 +565,8 @@ div.ec-forgot { display: grid; gap: 8px; }
 .ec-overlist b { font-size: 15px; }
 .ec-overlist span { font-size: 14.5px; }
 .ec-overlist em { font-style: normal; font-size: 13px; color: var(--faint); }
+
+/* Caisses : état ouverte / fermée, choix de la caisse à la connexion (3 déc. 2026) */
+.ec-caisses .ec-etat { margin-left: 8px; vertical-align: middle; font-size: 12px; padding: 3px 10px; }
+.ec-caisses .ec-switch { margin-top: 12px; }
+.ec-pick { text-align: center; }
