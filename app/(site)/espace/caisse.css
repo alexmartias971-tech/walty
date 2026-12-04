@@ -39,6 +39,10 @@
 .cz-qty button:focus-visible { outline: 3px solid #b9a0ff; outline-offset: 2px; }
 .cz-qty-pick { gap: 10px; margin-top: 6px; }
 .cz-qty-pick button { min-height: 64px; font-size: 24px; }
+/* Scanner classique : même choix ×1 à ×N (4 déc. 2026) */
+.ec-qty { display: grid; gap: 8px; justify-items: center; width: 100%; }
+.ec-qty > p { margin: 0; font-weight: 800; font-size: 17px; }
+.ec-qty .cz-qty { width: 100%; }
 .cz-count { margin: 0; font-size: 14.5px; font-weight: 700; color: rgba(255,255,255,.75); }
 /* Derniers tampons faits sur cet appareil (le plus récent en haut) */
 .cz-recents { list-style: none; margin: 0; padding: 0; width: min(520px, 100%); display: grid; gap: 4px; }

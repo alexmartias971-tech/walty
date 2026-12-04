@@ -1568,7 +1568,8 @@ function Scanner({ guard, manager = false, employee = false, autoStart, onAutoSt
   /** Carte scannée : fiche éclair, puis tampon automatique si l'appareil le demande et que c'est permis. */
   async function scanned(found) {
     const r = await send("lookup", {}, found);
-    if (!r || !auto || r.mode !== "stamps" || r.reward_ready || !r.visit?.can_stamp) return;
+    // ×1 à ×N (IFC) : jamais de tampon automatique, on choisit d'abord le nombre
+    if (!r || !auto || r.mode !== "stamps" || r.reward_ready || !r.visit?.can_stamp || (Number(r.max_per_scan) || 1) > 1) return;
     const s = await send("stamp", {}, found);
     if (s) setUndoLeft(AUTO_UNDO_S);
   }
@@ -1634,6 +1635,18 @@ function Scanner({ guard, manager = false, employee = false, autoStart, onAutoSt
   const flash = card ? (acted && message?.ok ? { tone: "done", title: message.text, icon: "check" } : flashOf(v)) : null;
   const who = manual || (card?.customer_id ? { id: card.customer_id, first: card.first_name } : null);
   const stamp = () => (manual ? ask("Vous ajoutez un tampon", () => sendManual("stamp")) : send("stamp"));
+  // Plusieurs tampons par passage (IFC, 4 déc. 2026) : le même choix ×1 à ×N à chaque passage, même si le client revient dans la journée
+  const maxQty = manual ? 1 : Math.min(10, Number(card?.max_per_scan) || 1);
+  const qtyGrid = (label) => (
+    <div className="ec-qty">
+      <p>{label}</p>
+      <div className="cz-qty cz-qty-pick">
+        {Array.from({ length: maxQty }, (_, i) => i + 1).map((n) => (
+          <button key={n} type="button" disabled={busy} onClick={() => send("stamp", { qty: n })}>×{n}</button>
+        ))}
+      </div>
+    </div>
+  );
   const redeem = () => (manual ? ask("Vous validez le cadeau remis", () => sendManual("redeem")) : send("redeem"));
   // Hors limite : toutes les caisses (raison obligatoire, notée et visible du gérant dans « Caisses »), 3 déc. 2026
   const overForm = card?.mode === "stamps" && limit && who && !card.reward_ready;
@@ -1708,10 +1721,10 @@ function Scanner({ guard, manager = false, employee = false, autoStart, onAutoSt
               ) : acted ? (
                 <>
                   <button onClick={next} className="btn btn-primary btn-lg ec-full ec-stamp-btn"><Icon name={manual ? "users" : "qr"} size={22} /> Client suivant</button>
-                  {canStamp && <button disabled={busy} onClick={stamp} className="btn btn-ghost ec-full"><Icon name="plus" size={18} /> {acted === "stamp" ? "Ajouter encore 1 tampon" : "Ajouter 1 tampon"}</button>}
+                  {canStamp && (maxQty > 1 ? qtyGrid("Nouveau passage : combien de tampons ?") : <button disabled={busy} onClick={stamp} className="btn btn-ghost ec-full"><Icon name="plus" size={18} /> {acted === "stamp" ? "Ajouter encore 1 tampon" : "Ajouter 1 tampon"}</button>)}
                 </>
               ) : canStamp ? (
-                <button disabled={busy} onClick={stamp} className="btn btn-primary btn-lg ec-full ec-stamp-btn"><Icon name="plus" size={22} /> Ajouter 1 tampon</button>
+                maxQty > 1 ? qtyGrid("Combien de tampons ?") : <button disabled={busy} onClick={stamp} className="btn btn-primary btn-lg ec-full ec-stamp-btn"><Icon name="plus" size={22} /> Ajouter 1 tampon</button>
               ) : (
                 <>
                   <button disabled className="btn btn-primary btn-lg ec-full ec-stamp-btn">{limit ? "Limite du jour atteinte" : v && !v.program_active ? "Carte en pause" : "Tampon impossible"}</button>

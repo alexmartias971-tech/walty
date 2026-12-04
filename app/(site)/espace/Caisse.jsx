@@ -70,6 +70,7 @@ const vibrate = (p) => { try { navigator.vibrate?.(p); } catch {} };
 function visitLine(v) {
   if (!v) return "";
   if (v.state === "first") return "Première visite : bienvenue !";
+  if (v.today_count > 0) return `${v.today_count + 1}e passage aujourd'hui`;
   if (v.days_since == null) return "";
   return v.days_since <= 1 ? "Dernière visite hier" : `Dernière visite il y a ${v.days_since} jours`;
 }
@@ -362,14 +363,15 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
       show({ tone: "neutral", kind: "pick", serial, meta, kicker: "Carte lue", title: "Combien de tampons ?" }, 30000);
       return;
     }
-    stampNow(serial, 1, meta);
+    stampNow(serial, 1, meta, false);
   }, [beep, guard, handle, maxQty, show]); // stampNow (fonction simple) n'utilise que guard et handle
 
-  async function stampNow(serial, n, meta) {
+  /** force : nombre choisi à la main → un client qui revient dans la journée passe comme au 1er passage (4 déc. 2026) */
+  async function stampNow(serial, n, meta, force) {
     pickQty(n);
     setBusy(true);
     const t = performance.now();
-    const r = await post("caisse", { serial, qty: n });
+    const r = await post("caisse", { serial, qty: n, ...(force ? { force: true } : {}) });
     const apiMs = performance.now() - t;
     if (!aliveRef.current) return;
     setBusy(false);
@@ -383,7 +385,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
   function choose(res, n) {
     clearTimer();
     setResult(null);
-    stampNow(res.serial, n, { ...res.meta, at: performance.now() });
+    stampNow(res.serial, n, { ...res.meta, at: performance.now() }, true);
   }
 
   onCodeRef.current = onCode;
