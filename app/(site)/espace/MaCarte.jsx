@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
 import { site } from "@/lib/site.config";
@@ -176,15 +177,22 @@ const MODELES = [
   ["iphone", "iPhone", "Sur iPhone, dans Apple Wallet."],
   ["android", "Android", "Sur Android, dans Google Wallet."],
 ];
-/** « Notification à 100 m » (gérant seulement, 3 déc. 2026, IFC et ses 2 roulottes) : Activée / Coupée, un emplacement par
- *  roulotte posé avec le GPS du téléphone (« Je suis ici », sur place), les horaires d'ouverture (rien hors horaires), et la carte
- *  du CRM pour corriger un point à la main. */
+/** « Notification à 100 m » (gérant seulement, 3-4 déc. 2026, IFC et ses 2 roulottes) : Activée / Coupée, les emplacements
+ *  posés sur une carte (ou au GPS du téléphone, « Je suis ici », sur place), le message, et les horaires d'ouverture (rien hors
+ *  horaires). Tout se fait ici, sur walty.fr. */
 const JOURS = [[1, "Lundi"], [2, "Mardi"], [3, "Mercredi"], [4, "Jeudi"], [5, "Vendredi"], [6, "Samedi"], [0, "Dimanche"]];
 const hm = (p, k) => (!p ? "" : p.slice(k, k + 4) === "2400" ? "00:00" : `${p.slice(k, k + 2)}:${p.slice(k + 2, k + 4)}`);
+const VIDE = [{ n: "Emplacement 1", a: null, o: null }];
+const arrondi = (x) => Math.round(x * 1e6) / 1e6;
+const CarteLieux = dynamic(() => import("./CarteLieux"), { ssr: false, loading: () => <div className="lx-carte lx-attente">Chargement de la carte…</div> });
 function Proche({ say }) {
   const [r, setR] = useState(null);
   const [busy, setBusy] = useState("");
-  const [extra, setExtra] = useState(0); // emplacements ajoutés, pas encore posés
+  const [pts, setPts] = useState(null); // emplacements en cours de modification (null = ceux enregistrés)
+  const [msg, setMsg] = useState(null);
+  const [actif, setActif] = useState(0);
+  const [vue, setVue] = useState("plan");
+  const [vise, setVise] = useState(null);
   const [h, setH] = useState(null); // horaires en cours de saisie : 7 cases { on, de, a }
   useEffect(() => {
     let on = true;
@@ -192,7 +200,7 @@ function Proche({ say }) {
     return () => { on = false; };
   }, []);
   const send = async (body, ok) => {
-    setBusy(body.action + (body.i ?? ""));
+    setBusy(body.action);
     const x = await post("lieux", body);
     setBusy("");
     if (!x.ok) return say?.(x.error || "Pas enregistré : réessayez.");
@@ -200,15 +208,31 @@ function Proche({ say }) {
     say?.(ok);
     return x;
   };
-  const ici = (i, nom) => {
+  const lieux = r?.lieux || [];
+  const liste = pts || (lieux.length ? lieux : VIDE);
+  const message = msg ?? r?.message ?? "";
+  const change = pts !== null || (msg !== null && msg.trim() !== (r?.message || ""));
+  const cur = Math.min(actif, liste.length - 1);
+  const poser = (i, a, o, z) => {
+    const next = liste.map((p, k) => (k === i ? { ...p, a: arrondi(a), o: arrondi(o) } : p));
+    setPts(next);
+    const suivant = next.findIndex((p) => p.a == null);
+    setActif(suivant >= 0 ? suivant : i);
+    if (z) setVise({ a, o, z });
+  };
+  const choisir = (i) => {
+    setActif(i);
+    if (liste[i]?.a != null) setVise({ a: liste[i].a, o: liste[i].o });
+  };
+  const ici = (i) => {
     if (!navigator.geolocation) return say?.("Ce téléphone ne donne pas sa position.");
     setBusy(`ici${i}`);
     navigator.geolocation.getCurrentPosition(
-      async (p) => {
+      (p) => {
+        setBusy("");
         const m = Math.round(p.coords.accuracy || 0);
-        if (m > 60 && !window.confirm(`Position peu précise (à ${m} m près). Pour mieux faire : sortez, activez la localisation précise, puis réessayez.\n\nEnregistrer quand même ce point ?`)) return setBusy("");
-        const x = await send({ action: "ici", i, n: nom, a: p.coords.latitude, o: p.coords.longitude }, `« ${nom} » est enregistré ici (à ${m} m près) ✓`);
-        if (x && i >= (r?.lieux?.length || 0)) setExtra((n) => Math.max(0, n - 1));
+        poser(i, p.coords.latitude, p.coords.longitude, 17);
+        say?.(m > 60 ? `Position peu précise (à ${m} m près) : vérifiez le point sur la carte, faites-le glisser si besoin, puis « Enregistrer ».` : `Point posé (à ${m} m près). Touchez « Enregistrer » pour le garder.`);
       },
       (e) => {
         setBusy("");
@@ -217,8 +241,29 @@ function Proche({ say }) {
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   };
-  const lieux = r?.lieux || [];
-  const lignes = [...lieux, ...Array.from({ length: extra }, (_, k) => ({ n: `Roulotte ${lieux.length + k + 1}`, a: null }))].slice(0, 6);
+  const nommer = (i, n) => setPts(liste.map((p, k) => (k === i ? { ...p, n: n.replace(/["\\<>]/g, "").slice(0, 24) } : p)));
+  const retirer = (i) => {
+    const next = liste.filter((_, k) => k !== i);
+    setPts(next.length ? next : VIDE);
+    setActif(Math.max(0, Math.min(cur, next.length - 1)));
+  };
+  const ajouter = () => {
+    setPts([...liste, { n: `Emplacement ${liste.length + 1}`, a: null, o: null }]);
+    setActif(liste.length);
+  };
+  const annuler = () => { setPts(null); setMsg(null); setActif(0); };
+  const saveLieux = async () => {
+    const places = liste.filter((p) => p.a != null).map((p, i) => ({ n: p.n.trim() || `Emplacement ${i + 1}`, a: p.a, o: p.o }));
+    if (!places.length && !window.confirm("Aucun emplacement placé : la notification à 100 m sera coupée. Continuer ?")) return;
+    if (places.some((p) => p.a < 15.8 || p.a > 16.6 || p.o < -61.9 || p.o > -60.9) && !window.confirm("Un emplacement est hors de la Guadeloupe. Enregistrer quand même ?")) return;
+    const x = await send(
+      { action: "lieux", lieux: places, message: message.trim() },
+      places.length > 1 ? `${places.length} emplacements enregistrés ✓ Les cartes se mettent à jour dans les téléphones.` : places.length ? "Emplacement enregistré ✓ Les cartes se mettent à jour dans les téléphones." : "Emplacements retirés : notification coupée.",
+    );
+    if (x) annuler();
+  };
+  const c = liste[cur];
+  const consigne = !c ? "" : c.a == null ? `Touchez la carte à l'endroit exact de « ${c.n} », ou « Je suis ici » sur place.` : `« ${c.n} » est placé. Pour le corriger, touchez un autre endroit ou faites glisser le point.`;
   const edit = h || JOURS.map(([d]) => { const p = r?.horaires?.[d] ?? "1000-1900"; return { on: !r?.horaires || !!r.horaires[d], de: hm(p, 0) || "10:00", a: hm(p, 5) || "19:00" }; });
   const editH = (k, patch) => setH(JOURS.map(([d], j) => (j === k ? { ...edit[j], ...patch } : edit[j])));
   const saveH = async (tout) => {
@@ -236,7 +281,7 @@ function Proche({ say }) {
         <h2 className="ec-h">Notification à 100 m</h2>
         {r?.ok && <span className={r.actif ? "chip chip-lagon" : "chip"}>{r.actif ? "Activée" : "Coupée"}</span>}
       </div>
-      <p className="muted ec-small">Quand un client passe à moins de 100 m d'une roulotte, sa carte de fidélité s'affiche sur l'écran de son téléphone, avec votre message.</p>
+      <p className="muted ec-small">Quand un client passe à moins de 100 m d'un de vos emplacements, sa carte de fidélité s'affiche sur l'écran de son téléphone, avec votre message.</p>
       {!r ? <p className="faint">Chargement…</p> : !r.ok ? <p className="ec-info">{r.error || "Indisponible pour le moment."}</p> : (
         <>
           {lieux.length > 0 && (
@@ -249,21 +294,40 @@ function Proche({ say }) {
             </label>
           )}
           <h3 className="ec-h3">Vos emplacements</h3>
-          <p className="faint ec-small">Sur place, touchez « Je suis ici » : le point GPS de votre téléphone devient l'emplacement.</p>
+          <div className="lx-boite">
+            <CarteLieux pts={liste} actif={cur} vue={vue} vise={vise} onPlace={poser} onSelect={choisir} />
+            <div className="lx-vues" role="group" aria-label="Type de carte">
+              {[["plan", "Plan"], ["satellite", "Satellite"]].map(([k, t]) => (
+                <button key={k} type="button" aria-pressed={vue === k} onClick={() => setVue(k)}>{t}</button>
+              ))}
+            </div>
+          </div>
+          <p className="lx-consigne" aria-live="polite">{consigne}</p>
           <ol className="ec-lieux">
-            {lignes.map((l, i) => (
-              <li key={i}>
-                <span className="ec-lieu-num">{i + 1}</span>
-                <span className="ec-lieu-nom"><b>{l.n}</b><em>{l.a != null ? "Placé ✓" : "À placer"}</em></span>
-                <button type="button" className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => ici(i, l.n)}>
-                  <Icon name="pin" size={16} /> {busy === `ici${i}` ? "Position…" : "Je suis ici"}
-                </button>
-                {l.a != null && <button type="button" className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => window.confirm(`Retirer « ${l.n} » ?`) && send({ action: "retirer", i }, `« ${l.n} » retiré.`)}>Retirer</button>}
+            {liste.map((l, i) => (
+              <li key={i} className={i === cur ? "is-on" : ""}>
+                <button type="button" className={l.a != null ? "ec-lieu-num" : "ec-lieu-num is-vide"} aria-label={`Choisir « ${l.n} »`} aria-current={i === cur} onClick={() => choisir(i)}>{i + 1}</button>
+                <input className="input" value={l.n} maxLength={24} aria-label={`Nom de l'emplacement ${i + 1}`} onFocus={() => setActif(i)} onChange={(e) => nommer(i, e.target.value)} />
+                {(liste.length > 1 || l.a != null) && <button type="button" className="ec-lieu-x" aria-label={`Retirer « ${l.n} »`} title="Retirer" disabled={!!busy} onClick={() => retirer(i)}><Icon name="x" size={16} /></button>}
+                <div className="ec-lieu-bas">
+                  <em className={l.a != null ? "is-ok" : ""}>{l.a != null ? "Placé ✓" : "À placer"}</em>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => ici(i)}>
+                    <Icon name="pin" size={16} /> {busy === `ici${i}` ? "Position…" : "Je suis ici"}
+                  </button>
+                </div>
               </li>
             ))}
           </ol>
-          {lignes.length < 6 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExtra((n) => n + 1)}>+ Ajouter un emplacement</button>}
-          {r.message && <p className="faint ec-small">Message affiché : « {r.message} »</p>}
+          {liste.length < 6 && <button type="button" className="btn btn-ghost btn-sm" onClick={ajouter}>+ Ajouter un emplacement</button>}
+          <label className="lx-msg">
+            <span>Message sur le téléphone du client <em>(facultatif)</em></span>
+            <input className="input" value={message} maxLength={80} placeholder="Ex. : On est dans le coin : viens goûter nos sorbets !" onChange={(e) => setMsg(e.target.value)} />
+          </label>
+          <div className="ec-actions">
+            <button type="button" className="btn btn-primary" disabled={!!busy || !change} onClick={saveLieux}>{busy === "lieux" ? "Enregistrement…" : "Enregistrer les emplacements"}</button>
+            {change && <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={annuler}>Annuler</button>}
+          </div>
+          {change && <p className="lx-pas-fini">Modifications pas encore enregistrées.</p>}
 
           <h3 className="ec-h3">Horaires d'ouverture</h3>
           <p className="faint ec-small">{r.horaires ? "La notification ne part que pendant ces horaires (heure de Guadeloupe)." : "Pour l'instant, la notification marche à toute heure. Réglez vos horaires pour qu'elle ne parte que quand vous êtes ouvert."}</p>
@@ -281,7 +345,6 @@ function Proche({ say }) {
             <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => saveH(false)}>Enregistrer les horaires</button>
             {r.horaires && <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => saveH(true)}>À toute heure</button>}
           </div>
-          <p className="faint ec-small">Corriger un point à la main : <a href={r.lien} target="_blank" rel="noopener">placer mes emplacements sur une carte</a>.</p>
         </>
       )}
     </section>
