@@ -255,8 +255,10 @@ export default function Programme({ me, guard, say, onSaved }) {
           <label htmlFor="p-day">Passages comptés par jour et par client (maximum)</label>
           <select id="p-day" className="input ec-num" value={s.max_stamps_per_day} onChange={set("max_stamps_per_day")}>
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+            {/* 99 = illimité (4 déc. 2026, demande d'IFC) */}
+            <option value={99}>Illimité</option>
           </select>
-          <span className="field-hint">Évite les tampons en double. 1 conseillé.</span>
+          <span className="field-hint">{Number(s.max_stamps_per_day) >= 99 ? "Chaque passage compte, même plusieurs fois par jour." : "Évite les tampons en double. 1 conseillé."}</span>
         </div>
       </fieldset>
 

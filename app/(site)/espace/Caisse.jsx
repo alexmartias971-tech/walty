@@ -289,7 +289,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
       case "today": {
         beep("warn");
         vibrate([40, 60, 40]);
-        const left = v ? v.max_per_day - v.today_count : 0;
+        const left = v ? (v.max_per_day >= 99 ? 99 : v.max_per_day - v.today_count) : 0; // 99 = illimité
         show({
           tone: "orange",
           kind: "today",
@@ -297,7 +297,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
           name,
           stamps: r.stamps,
           kicker: v?.today_last_at ? `Déjà passé à ${hhmm(v.today_last_at)}` : "Déjà passé aujourd'hui",
-          sub: v ? `${v.today_last_at ? `${agoShort(v.today_last_at)} · ` : ""}${v.today_count} fois aujourd'hui${left > 0 ? ` · encore ${left} possible${left > 1 ? "s" : ""}` : ""}` : "",
+          sub: v ? `${v.today_last_at ? `${agoShort(v.today_last_at)} · ` : ""}${v.today_count} fois aujourd'hui${left > 0 && v.max_per_day < 99 ? ` · encore ${left} possible${left > 1 ? "s" : ""}` : ""}` : "",
           canForce: left > 0,
           note: sansWallet,
         }, 9000);

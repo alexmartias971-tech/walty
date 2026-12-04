@@ -1342,7 +1342,7 @@ function flashOf(v) {
     return {
       tone: "orange",
       title: `Déjà passé aujourd'hui à ${hhmm(v.today_last_at)} (${agoShort(v.today_last_at)})`,
-      sub: `${v.today_count} fois aujourd'hui${left > 0 ? ` · encore ${left} possible${left > 1 ? "s" : ""}` : ""}`,
+      sub: `${v.today_count} fois aujourd'hui${left > 0 && v.max_per_day < 99 ? ` · encore ${left} possible${left > 1 ? "s" : ""}` : ""}`, // 99 = illimité
     };
   }
   if (v.state === "first") return { tone: "green", title: "Première visite", sub: "Nouveau client : bienvenue !" };
