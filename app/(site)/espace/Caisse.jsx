@@ -356,9 +356,20 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
       handle({ ok: false, kind: "not_card", error: "Ce QR code n'est pas une carte de fidélité Walty." }, null, { ...meta, apiMs: 0 });
       return;
     }
+    if (maxQty > 1) {
+      // IFC (4 déc. 2026) : on scanne d'abord, puis on choisit le nombre de tampons
+      beep("warn");
+      show({ tone: "neutral", kind: "pick", serial, meta, kicker: "Carte lue", title: "Combien de tampons ?" }, 30000);
+      return;
+    }
+    stampNow(serial, 1, meta);
+  }, [beep, guard, handle, maxQty, show]); // stampNow (fonction simple) n'utilise que guard et handle
+
+  async function stampNow(serial, n, meta) {
+    pickQty(n);
     setBusy(true);
     const t = performance.now();
-    const r = await post("caisse", { serial, qty: qtyRef.current });
+    const r = await post("caisse", { serial, qty: n });
     const apiMs = performance.now() - t;
     if (!aliveRef.current) return;
     setBusy(false);
@@ -368,7 +379,12 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
       return;
     }
     handle(r, serial, { ...meta, apiMs });
-  }, [guard, handle]);
+  }
+  function choose(res, n) {
+    clearTimer();
+    setResult(null);
+    stampNow(res.serial, n, { ...res.meta, at: performance.now() });
+  }
 
   onCodeRef.current = onCode;
 
@@ -593,15 +609,8 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
             <b>{undoLeft} s</b>
           </button>
         )}
-        {maxQty > 1 && (
-          <div className="cz-qty" role="radiogroup" aria-label="Nombre de tampons pour ce client">
-            {Array.from({ length: maxQty }, (_, i) => i + 1).map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={qty === n} className={qty === n ? "on" : ""} onClick={() => pickQty(n)}>×{n}</button>
-            ))}
-          </div>
-        )}
-        <p className="cz-hint">{camera === "live" ? (qty > 1 ? `Visez la carte : +${qty} tampons` : "Visez le QR code de la carte du client") : camera === "paused" ? "Caméra en pause" : camera === "starting" ? "Ouverture de la caméra…" : ""}</p>
-        <p className="cz-count">{count > 0 ? `${plural(count, "tampon")} ajouté${count > 1 ? "s" : ""} sur cet appareil` : "Le tampon s'ajoute tout seul dès que la carte est lue"}</p>
+        <p className="cz-hint">{camera === "live" ? "Visez le QR code de la carte du client" : camera === "paused" ? "Caméra en pause" : camera === "starting" ? "Ouverture de la caméra…" : ""}</p>
+        <p className="cz-count">{count > 0 ? `${plural(count, "tampon")} ajouté${count > 1 ? "s" : ""} sur cet appareil` : maxQty > 1 ? "Après le scan, choisissez le nombre de tampons" : "Le tampon s'ajoute tout seul dès que la carte est lue"}</p>
         {recents.length > 0 && (
           <ol className="cz-recents" aria-label="Derniers tampons sur cet appareil">
             {recents.map((x) => (
@@ -633,7 +642,7 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
         <div className={`cz-res is-${res.tone}`} role="alert" aria-live="assertive" aria-label={line || undefined} onClick={res.kind === "stamped" || res.kind === "redeemed" ? () => { clearTimer(); if (res.after) res.after(); else backToScan(); } : undefined}>
           <div className="cz-res-body" onClick={(e) => res.kind !== "stamped" && res.kind !== "redeemed" && e.stopPropagation()}>
             <span className="cz-res-icon" aria-hidden="true">
-              {res.tone === "green" ? <Icon name="check" size={58} stroke={2.6} /> : res.gift ? <Icon name="gift" size={54} stroke={2.2} /> : res.tone === "neutral" ? <Icon name="x" size={50} stroke={2.4} /> : <span className="cz-bang">!</span>}
+              {res.kind === "pick" ? <span className="cz-bang">+</span> : res.tone === "green" ? <Icon name="check" size={58} stroke={2.6} /> : res.gift ? <Icon name="gift" size={54} stroke={2.2} /> : res.tone === "neutral" ? <Icon name="x" size={50} stroke={2.4} /> : <span className="cz-bang">!</span>}
             </span>
             {res.kind === "stamped" ? (
               <h2 className="cz-res-line">
@@ -653,6 +662,18 @@ export default function Caisse({ me, guard, manager = false, onExit, onDone }) {
             {res.sub && <p className="cz-res-sub">{res.sub}</p>}
             {res.note && <p className="cz-res-sub">{res.note}</p>}
 
+            {res.kind === "pick" && (
+              <>
+                <div className="cz-qty cz-qty-pick" aria-label="Nombre de tampons pour ce client">
+                  {Array.from({ length: maxQty }, (_, i) => i + 1).map((n) => (
+                    <button key={n} type="button" onClick={() => choose(res, n)} disabled={busy} autoFocus={n === 1}>×{n}</button>
+                  ))}
+                </div>
+                <div className="cz-actions">
+                  <button type="button" className="cz-btn cz-btn-ghost" onClick={backToScan}>Annuler</button>
+                </div>
+              </>
+            )}
             {res.kind === "reward" && (
               <div className="cz-actions">
                 <button type="button" className="cz-btn cz-btn-main" onClick={() => redeem(res)} disabled={busy} autoFocus>Valider le cadeau</button>

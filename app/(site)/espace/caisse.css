@@ -37,6 +37,8 @@
 .cz-qty button { min-height: 46px; border: 1.5px solid rgba(255,255,255,.55); border-radius: 14px; background: rgba(5,3,8,.6); color: #fff; font: 800 18px/1 var(--f-display); cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .cz-qty button.on { background: #fff; border-color: #fff; color: #120a1c; }
 .cz-qty button:focus-visible { outline: 3px solid #b9a0ff; outline-offset: 2px; }
+.cz-qty-pick { gap: 10px; margin-top: 6px; }
+.cz-qty-pick button { min-height: 64px; font-size: 24px; }
 .cz-count { margin: 0; font-size: 14.5px; font-weight: 700; color: rgba(255,255,255,.75); }
 /* Derniers tampons faits sur cet appareil (le plus récent en haut) */
 .cz-recents { list-style: none; margin: 0; padding: 0; width: min(520px, 100%); display: grid; gap: 4px; }
