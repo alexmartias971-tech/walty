@@ -52,6 +52,7 @@ const LABELS = {
   streak_enabled: "La série",
   streak_goal: "La série",
   streak_bonus: "La série",
+  streak_unit: "La série",
   phone: "Votre téléphone",
   address: "Votre adresse",
   google_review_url: "Votre lien d'avis Google",
@@ -306,12 +307,21 @@ export default function Programme({ me, guard, say, onSaved }) {
 
       {/* Défi de la semaine : le gérant l'allume ou l'éteint lui-même (2 déc. 2026) */}
       <fieldset className="ec-box ec-fs" disabled={ro}>
-        <legend className="ec-h">🔥 Défi de la semaine</legend>
-        <label className="ec-check"><input type="checkbox" checked={!!(s.streak_enabled ?? L.streak_enabled)} onChange={set("streak_enabled")} /><span>Récompenser les clients qui reviennent chaque semaine</span></label>
+        <legend className="ec-h">🔥 Défi {s.streak_unit === "day" ? "des jours d'affilée" : "de la semaine"}</legend>
+        <label className="ec-check"><input type="checkbox" checked={!!(s.streak_enabled ?? L.streak_enabled)} onChange={set("streak_enabled")} /><span>Récompenser les clients qui reviennent {s.streak_unit === "day" ? "chaque jour" : "chaque semaine"}</span></label>
         {!!(s.streak_enabled ?? L.streak_enabled) && (
           <div className="ec-grid2">
+            {/* semaines ou jours d'affilée (4 déc. 2026) */}
             <div className="field">
-              <label htmlFor="p-sg">Semaines d'affilée pour le bonus</label>
+              <label htmlFor="p-su">Compter en</label>
+              <select id="p-su" className="input" value={s.streak_unit === "day" ? "day" : "week"} onChange={set("streak_unit")}>
+                <option value="week">Semaines d'affilée</option>
+                <option value="day">Jours d'affilée</option>
+              </select>
+              {(s.streak_unit ?? "week") !== (data.settings.streak_unit ?? "week") && <span className="field-hint ec-warn">En changeant, les séries en cours repartent de zéro.</span>}
+            </div>
+            <div className="field">
+              <label htmlFor="p-sg">{s.streak_unit === "day" ? "Jours" : "Semaines"} d'affilée pour le bonus</label>
               <input id="p-sg" className="input ec-num" type="number" min={2} max={52} value={s.streak_goal} onChange={set("streak_goal")} />
             </div>
             <div className="field">
