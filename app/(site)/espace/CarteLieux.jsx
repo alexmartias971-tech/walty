@@ -5,11 +5,14 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 /** La carte des emplacements (« Notification à 100 m », 4 déc. 2026 : sur walty.fr, plus sur le CRM). Toucher la carte pose
- *  l'emplacement choisi ; un point se corrige en le faisant glisser. Le cercle montre la zone des 100 m. Fond « Plan » en sombre
- *  (OpenStreetMap, couleurs du site) ou « Satellite » (Esri). */
+ *  l'emplacement choisi ; un point se corrige en le faisant glisser. Le cercle montre la zone des 100 m. Fond « Plan » sombre et
+ *  épuré, peu de routes et de détails (Esri « Dark Gray Canvas » + ses noms, demande d'Alexandre du 7 déc. 2026 ; CARTO demande
+ *  désormais une clé) ou « Satellite » (Esri). */
 const CENTRE = [16.25, -61.55];
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 const FONDS = {
-  plan: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png", "© OpenStreetMap", 19],
+  // fond gris foncé jusqu'au niveau 16 en Guadeloupe (agrandi au-delà), et la couche des noms par-dessus
+  plan: [`${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, "© Esri, HERE, Garmin, © OpenStreetMap", 16, `${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`],
   // au-delà du niveau 17, pas d'image partout en Guadeloupe (« Map data not yet available ») : on agrandit celle du niveau 17
   satellite: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "Imagerie © Esri", 17],
 };
@@ -43,8 +46,9 @@ export default function CarteLieux({ pts, actif, vue, vise, onPlace, onSelect })
     const m = map.current;
     if (!m) return;
     if (fond.current) m.removeLayer(fond.current);
-    const [url, attribution, maxNativeZoom] = FONDS[vue] || FONDS.plan;
-    fond.current = L.tileLayer(url, { maxZoom: 19, maxNativeZoom, attribution, className: `lx-fond-${vue}`, referrerPolicy: "strict-origin" }).addTo(m);
+    const [url, attribution, maxNativeZoom, noms] = FONDS[vue] || FONDS.plan;
+    const opts = { maxZoom: 19, maxNativeZoom, referrerPolicy: "strict-origin" };
+    fond.current = L.layerGroup([L.tileLayer(url, { ...opts, attribution }), ...(noms ? [L.tileLayer(noms, opts)] : [])]).addTo(m);
   }, [vue]);
 
   useEffect(() => {

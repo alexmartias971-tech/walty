@@ -578,7 +578,8 @@ div.ec-forgot { display: grid; gap: 8px; }
 .lx-carte { height: 340px; width: 100%; background: #15101f; font: inherit; }
 @media (min-width: 720px) { .lx-carte { height: 400px; } }
 .lx-attente { display: grid; place-items: center; color: var(--muted); font-weight: 600; font-size: 14px; }
-.lx-fond-plan { filter: invert(1) hue-rotate(195deg) saturate(.5) brightness(.9) contrast(.92); }
+.lx-adresse { display: flex; gap: 8px; margin: 8px 0 0; }
+.lx-adresse .input { flex: 1; min-width: 0; }
 .lx-boite .leaflet-container { background: #15101f; font: inherit; }
 .lx-boite .leaflet-bar { border: 0; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 22px -6px rgba(0,0,0,.55); }
 .lx-boite .leaflet-bar a { width: 36px; height: 36px; line-height: 36px; background: rgba(23,15,38,.9); color: var(--ink); border-bottom: 1px solid var(--line); backdrop-filter: blur(8px); }

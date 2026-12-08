@@ -194,6 +194,7 @@ function Proche({ say }) {
   const [vue, setVue] = useState("plan");
   const [vise, setVise] = useState(null);
   const [h, setH] = useState(null); // horaires en cours de saisie : 7 cases { on, de, a }
+  const [adr, setAdr] = useState("");
   useEffect(() => {
     let on = true;
     api("lieux").then((x) => on && setR(x));
@@ -240,6 +241,26 @@ function Proche({ say }) {
       },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
+  };
+  // Adresse tapée → point posé (Base Adresse Nationale, IGN : couvre la Guadeloupe ; on garde le 1er résultat en Guadeloupe)
+  const chercher = async (e) => {
+    e.preventDefault();
+    const q = adr.trim();
+    if (q.length < 3) return say?.("Tapez une adresse : numéro, rue et commune.");
+    setBusy("adr");
+    try {
+      const j = await fetch(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&limit=10&lat=16.25&lon=-61.55`).then((x) => x.json());
+      const f = (j.features || []).find(({ geometry: { coordinates: [o, a] } }) => a > 15.8 && a < 16.6 && o > -61.9 && o < -60.9);
+      if (!f) return say?.("Adresse introuvable en Guadeloupe : ajoutez la commune, ou touchez la carte.");
+      const [o, a] = f.geometry.coordinates;
+      poser(cur, a, o, f.properties.type === "housenumber" ? 18 : 16);
+      setAdr("");
+      say?.(`Point posé : ${f.properties.label}. Vérifiez-le sur la carte (faites-le glisser si besoin), puis « Enregistrer ».`);
+    } catch {
+      say?.("Recherche impossible pour le moment : touchez la carte à la place.");
+    } finally {
+      setBusy("");
+    }
   };
   const nommer = (i, n) => setPts(liste.map((p, k) => (k === i ? { ...p, n: n.replace(/["\\<>]/g, "").slice(0, 24) } : p)));
   const retirer = (i) => {
@@ -294,6 +315,10 @@ function Proche({ say }) {
             </label>
           )}
           <h3 className="ec-h3">Vos emplacements</h3>
+          <form className="lx-adresse" onSubmit={chercher}>
+            <input className="input" type="search" enterKeyHint="search" value={adr} onChange={(e) => setAdr(e.target.value)} placeholder={`Adresse de « ${c?.n || "l'emplacement"} »`} aria-label="Adresse de l'emplacement" />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!!busy}>{busy === "adr" ? "Recherche…" : "Placer"}</button>
+          </form>
           <div className="lx-boite">
             <CarteLieux pts={liste} actif={cur} vue={vue} vise={vise} onPlace={poser} onSelect={choisir} />
             <div className="lx-vues" role="group" aria-label="Type de carte">
