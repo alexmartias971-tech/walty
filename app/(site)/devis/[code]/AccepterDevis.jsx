@@ -7,7 +7,7 @@ import { useState } from "react";
  * ou les indications du virement (5 nov. 2026).
  * Et « Enregistrer en PDF » (l'impression du navigateur : le devis seul, sans le reste du site).
  */
-export default function AccepterDevis({ code, ouvert, accepte, paye, lienPaiement, paiement = "stripe", paiementInfo = "", abonnement = true, total }) {
+export default function AccepterDevis({ code, ouvert, accepte, paye, lienPaiement, paiement = "stripe", paiementInfo = "", abonnement = true, offre = false, cgv: lienCgv = "/cgv", total }) {
   const [nom, setNom] = useState("");
   const [cgv, setCgv] = useState(false);
   const [envoi, setEnvoi] = useState(false);
@@ -29,6 +29,7 @@ export default function AccepterDevis({ code, ouvert, accepte, paye, lienPaiemen
       });
       const data = await r.json().catch(() => ({}));
       if (!data.ok) throw new Error(data.error || "L'acceptation n'a pas marché. Réessayez dans un instant.");
+      if (offre && data.lien_paiement) return window.location.assign(data.lien_paiement);
       setFait({ lien: data.lien_paiement || null, paiement: data.paiement || paiement, info: data.paiement_info || "", nouveau: true });
     } catch (err) {
       setErreur(err.message);
@@ -44,7 +45,7 @@ export default function AccepterDevis({ code, ouvert, accepte, paye, lienPaiemen
       {fait ? (
         <div className="devis-carte">
           {paye ? (
-            <p><b>{abonnement ? "Votre abonnement est activé." : "Votre paiement est bien reçu."}</b> Merci, et bienvenue chez Walty !</p>
+            <p><b>{abonnement ? "Votre abonnement est activé." : "Votre paiement est bien reçu."}</b> Merci, et bienvenue chez Walty !{offre && " Répondez à notre e-mail avec votre logo, vos photos et vos horaires : nous finissons votre site."}</p>
           ) : virement ? (
             <>
               <p><b>{fait.nouveau ? "Merci, le devis est accepté." : "Le devis est accepté."}</b> Le paiement se fait par virement bancaire ({total}).</p>
@@ -74,11 +75,11 @@ export default function AccepterDevis({ code, ouvert, accepte, paye, lienPaiemen
           </label>
           <label className="devis-case">
             <input type="checkbox" checked={cgv} onChange={(e) => setCgv(e.target.checked)} />
-            <span>J&apos;accepte ce devis et les <a href="/cgv" target="_blank" rel="noopener">conditions générales de vente</a>.</span>
+            <span>J&apos;accepte ce devis et les <a href={lienCgv} target="_blank" rel="noopener">conditions générales de vente</a>.</span>
           </label>
           {erreur && <p className="devis-erreur" role="alert">{erreur}</p>}
           <button className="btn btn-primary btn-lg" type="submit" disabled={envoi}>
-            {envoi ? "Un instant…" : "J'accepte le devis"}
+            {envoi ? "Un instant…" : offre ? "J'accepte et je passe au paiement" : "J'accepte le devis"}
           </button>
         </form>
       ) : null}
