@@ -8,7 +8,7 @@ import { plans, features, sav, vatNotice, trialDays } from "@/lib/offer";
 export const metadata = {
   title: "Tarif carte de fidélité digitale : dès 9 € par mois",
   alternates: { canonical: "/tarifs" },
-  description: `Essentiel 9 € par mois, Tout compris 15 € par mois. Carte de fidélité Apple Wallet et Google Wallet, sans engagement, ${trialDays} jours d'essai gratuit.`,
+  description: `Essentiel 9 € par mois, Tout compris 19 € par mois. Carte de fidélité Apple Wallet et Google Wallet, sans engagement, ${trialDays} jours d'essai gratuit.`,
 };
 
 function Val({ v }) {

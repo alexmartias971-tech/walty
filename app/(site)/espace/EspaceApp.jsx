@@ -1300,7 +1300,7 @@ function UpgradeCard({ me, wide = false }) {
   return (
     <aside className={`ec-upgrade ${wide ? "is-wide" : ""}`} aria-label="Formule Tout compris">
       <b>Formule Essentiel</b>
-      <span>Chiffres détaillés, messages et offres : avec la formule Tout compris (15 €/mois).</span>
+      <span>Chiffres détaillés, messages et offres : avec la formule Tout compris (19 €/mois).</span>
       {me.teamAccesses > 1 && <span className="ec-upgrade-warn">La formule Essentiel prévoit 1 accès d'équipe : vous en avez {me.teamAccesses} actifs.</span>}
       <a href={site.contact.phoneHref}><Icon name="phone" size={16} /> Passer au Tout compris : appelez Walty</a>
     </aside>
