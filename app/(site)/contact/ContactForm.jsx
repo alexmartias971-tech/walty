@@ -10,7 +10,7 @@ import { site } from "@/lib/site.config";
 import { planCode } from "@/lib/offer";
 
 // Les anciens liens (?formule=premium, pro, enseigne) mènent à Tout compris.
-const PLAN_LABELS = { essentiel: "Essentiel (9 €/mois)", "tout-compris": "Tout compris (15 €/mois)" };
+const PLAN_LABELS = { essentiel: "Essentiel (9 €/mois)", "tout-compris": "Tout compris (19 €/mois)" };
 
 /** Formulaire de demande de démo. `compact` = version courte de la page d'accueil. */
 export default function ContactForm({ compact = false }) {

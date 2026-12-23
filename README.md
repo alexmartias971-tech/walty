@@ -9,7 +9,7 @@ Site Next.js prêt pour GitHub → Vercel. **Version 12 : le vrai espace commer�
 | --- | --- |
 | Accueil | `/` |
 | Le produit | `/produit` |
-| Tarifs (Essentiel 9 € · Tout compris 15 €, au mois, sans engagement) | `/tarifs` |
+| Tarifs (Essentiel 9 € · Tout compris 19 €, au mois, sans engagement) | `/tarifs` |
 | **Créer ma carte** : écran « Bientôt disponible » animé (agent IA à venir) avec « Réserver une démo » et une liste d'attente « Me prévenir ». L'ancien assistant en 9 étapes est gardé dans `app/(site)/creer/CreerWizard.jsx` | `/creer` |
 | **Espace commerçant** (lien d'accès + code PIN ; scanner les cartes, clients, chiffres, offres, messages). Lien discret en bas de chaque page | `/espace` |
 | Contact (réserver une démo) | `/contact` |

@@ -275,7 +275,7 @@ export default function Programme({ me, guard, say, onSaved }) {
             <input id="p-signup" className="input ec-num" type="number" inputMode="numeric" min={0} max={1000} value={s.signup_bonus} onChange={set("signup_bonus")} />
           </div>
         )}
-        {essentiel && <p className="field-hint">Lien d'avis Google : avec la formule Tout compris (15 €/mois). Appelez Walty au {site.contact.phone}.</p>}
+        {essentiel && <p className="field-hint">Lien d'avis Google : avec la formule Tout compris (19 €/mois). Appelez Walty au {site.contact.phone}.</p>}
       </fieldset>
 
       <fieldset className="ec-box ec-fs" disabled={ro}>
