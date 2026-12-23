@@ -7,7 +7,8 @@ import Icon from "@/components/Icon";
 import Fork from "@/components/Fork";
 
 export const metadata = {
-  title: "Le produit",
+  title: "Carte à tampons digitale : comment ça marche",
+  alternates: { canonical: "/produit" },
   description: "Carte de fidélité à tampons dans Apple Wallet et Google Wallet : tampons sécurisés, un produit offert ou une remise au bout. Avec Tout compris : statistiques, notifications, avis Google.",
 };
 

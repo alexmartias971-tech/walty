@@ -27,6 +27,8 @@ export default function Footer() {
               <li><Link href="/produit">Le produit</Link></li>
               <li><Link href="/tarifs">Tarifs</Link></li>
               <li><Link href="/a-propos">À propos</Link></li>
+              <li><Link href="/carte-fidelite-digitale-guadeloupe">Carte de fidélité en Guadeloupe</Link></li>
+              <li><Link href="/comparatif-carte-fidelite-digitale">Comparatif des cartes digitales</Link></li>
               <li><a href="https://sites.walty.fr">Sites internet</a></li>
             </ul>
           </div>

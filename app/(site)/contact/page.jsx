@@ -6,7 +6,8 @@ import ContactForm from "./ContactForm";
 import { site, TODO } from "@/lib/site.config";
 
 export const metadata = {
-  title: "Contact",
+  title: "Contact et démo gratuite en Guadeloupe",
+  alternates: { canonical: "/contact" },
   description: "Demandez une démo gratuite de Walty : on prépare votre carte de fidélité digitale à l'avance et on se déplace dans toute la Guadeloupe pour vous la montrer. Dès 9 € par mois, 14 jours d'essai gratuit.",
 };
 

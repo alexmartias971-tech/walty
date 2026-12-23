@@ -7,7 +7,27 @@ import PriceCards from "@/components/PriceCards";
 import DashPreview from "@/components/DashPreview";
 import Fork from "@/components/Fork";
 import WalletBadges from "@/components/WalletBadges";
+import JsonLd from "@/components/JsonLd";
 import { trialDays, vatNotice } from "@/lib/offer";
+import { site } from "@/lib/site.config";
+
+export const metadata = { alternates: { canonical: "/" } };
+
+const faq = [
+  { q: "Qu'est-ce que Walty ?", a: "Walty crée des cartes de fidélité digitales pour les commerces de Guadeloupe : une carte à tampons à vos couleurs, dans Apple Wallet et Google Wallet. L'entreprise est basée au Gosier." },
+  { q: "Vous intervenez où ?", a: `${site.contact.zone}. On prépare votre carte, puis on vient vous la montrer.` },
+  { q: "Mes clients doivent-ils télécharger une appli ?", a: "Non. La carte va dans le portefeuille du téléphone : Apple Wallet sur iPhone, Google Wallet sur Android (déjà installé sur la plupart des téléphones)." },
+  { q: "Je ne suis pas à l'aise avec la technique.", a: "Pas de souci : réservez une démo. On prépare votre carte avant de venir, on vous la montre au rendez-vous, puis on l'installe pour vous. Vous n'avez qu'à tamponner." },
+  { q: "Combien ça coûte ?", a: "Essentiel : 9 € par mois. Tout compris : 15 € par mois, avec toutes les options et un SAV sous 48 h garanti. Sans engagement, et les 14 premiers jours sont gratuits." },
+  { q: "Un client peut-il tricher ?", a: "C'est votre équipe qui tamponne la carte, avec son propre accès. Le client ne peut pas s'ajouter de tampon lui-même." },
+  { q: "Et si j'arrête ?", a: "Aucun engagement. Vous arrêtez à la fin du mois, et vous gardez la liste de vos clients." },
+];
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+};
 
 export default function Home() {
   return (
@@ -29,7 +49,7 @@ export default function Home() {
                 La carte de fidélité <span className="grad-text">digitale</span>.
               </h1>
               <p className="hero-lead reveal" data-delay="2">
-                Vos clients la gardent dans leur téléphone. Un tampon à chaque passage, un cadeau au bout.
+                Pour les commerces de Guadeloupe. Vos clients la gardent dans leur téléphone. Un tampon à chaque passage, un cadeau au bout.
               </p>
               <div className="hero-actions reveal" data-delay="3">
                 <Link href="/contact" className="btn btn-primary btn-lg">Réserver une démo <span className="arrow"><Icon name="arrow" size={16} /></span></Link>
@@ -193,13 +213,7 @@ export default function Home() {
         <div className="rails section faq-grid">
           <h2 className="display-m">Vos <span className="serif">questions</span>.</h2>
           <div className="faq">
-            {[
-              { q: "Mes clients doivent-ils télécharger une appli ?", a: "Non. La carte va dans le portefeuille du téléphone : Apple Wallet sur iPhone, Google Wallet sur Android (déjà installé sur la plupart des téléphones)." },
-              { q: "Je ne suis pas à l'aise avec la technique.", a: "Pas de souci : réservez une démo. On prépare votre carte avant de venir, on vous la montre au rendez-vous, puis on l'installe pour vous. Vous n'avez qu'à tamponner." },
-              { q: "Combien ça coûte ?", a: "Essentiel : 9 € par mois. Tout compris : 15 € par mois, avec toutes les options et un SAV sous 48 h garanti. Sans engagement, et les 14 premiers jours sont gratuits." },
-              { q: "Un client peut-il tricher ?", a: "C'est votre équipe qui tamponne la carte, avec son propre accès. Le client ne peut pas s'ajouter de tampon lui-même." },
-              { q: "Et si j'arrête ?", a: "Aucun engagement. Vous arrêtez à la fin du mois, et vous gardez la liste de vos clients." },
-            ].map((f) => (
+            {faq.map((f) => (
               <details key={f.q}>
                 <summary>{f.q}<span className="plus"><Icon name="plus" size={14} stroke={2} /></span></summary>
                 <p>{f.a}</p>
@@ -211,6 +225,7 @@ export default function Home() {
 
       {/* ═════ 8. DEUX PORTES ═════ */}
       <Fork />
+      <JsonLd data={faqLd} />
     </>
   );
 }

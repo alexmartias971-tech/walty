@@ -7,7 +7,7 @@ import { site } from "@/lib/site.config";
 
 export const metadata = {
   metadataBase: new URL(site.url),
-  title: { default: "Walty · La carte de fidélité dans le téléphone de vos clients", template: "%s · Walty" },
+  title: { default: "Walty · La carte de fidélité digitale des commerces de Guadeloupe", template: "%s · Walty" },
   description: site.description,
   applicationName: "Walty",
   // Tant que les mentions légales ne sont pas complétées, le site n'est pas indexé.
@@ -18,7 +18,9 @@ export const metadata = {
     siteName: "Walty",
     title: "Walty · La carte de fidélité digitale",
     description: site.description,
+    images: [{ url: "/walty-partage.jpg", width: 1200, height: 630, alt: "Walty, la carte de fidélité digitale des commerces de Guadeloupe" }],
   },
+  twitter: { card: "summary_large_image" },
   icons: { icon: "/icon.svg", apple: "/icon.svg" },
 };
 
