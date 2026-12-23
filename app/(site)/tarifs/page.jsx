@@ -6,7 +6,8 @@ import Icon from "@/components/Icon";
 import { plans, features, sav, vatNotice, trialDays } from "@/lib/offer";
 
 export const metadata = {
-  title: "Tarifs",
+  title: "Tarif carte de fidélité digitale : dès 9 € par mois",
+  alternates: { canonical: "/tarifs" },
   description: `Essentiel 9 € par mois, Tout compris 15 € par mois. Carte de fidélité Apple Wallet et Google Wallet, sans engagement, ${trialDays} jours d'essai gratuit.`,
 };
 
@@ -66,6 +67,7 @@ export default function TarifsPage() {
               </tbody>
             </table>
           </div>
+          <p style={{ marginTop: 20 }}><Link href="/comparatif-carte-fidelite-digitale" className="text-link">Comparer Walty avec KazUp et BonusQR</Link></p>
           <p className="faint" style={{ fontSize: 14, marginTop: 16 }}>SAV sous 48 h garanti (Tout compris) : prise en charge en moins de 48 h, {sav.hours}. {sav.sunday}</p>
         </div>
       </section>

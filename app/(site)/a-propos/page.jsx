@@ -5,7 +5,8 @@ import Icon from "@/components/Icon";
 import Fork from "@/components/Fork";
 
 export const metadata = {
-  title: "À propos",
+  title: "À propos : né au Gosier, en Guadeloupe",
+  alternates: { canonical: "/a-propos" },
   description: "Walty est né en Guadeloupe pour les commerces de Guadeloupe : une carte de fidélité dans le téléphone de vos clients, préparée avant la démo et présentée au rendez-vous. Dès 9 € par mois.",
 };
 

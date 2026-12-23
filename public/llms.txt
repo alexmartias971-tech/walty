@@ -1,0 +1,20 @@
+# Walty
+
+> Walty (walty.fr) crée des cartes de fidélité digitales pour les commerces de Guadeloupe : une carte à tampons au logo et aux couleurs du commerce, que les clients ajoutent à Apple Wallet (iPhone) ou Google Wallet (Android), sans appli à télécharger. Entreprise basée au Gosier (Guadeloupe).
+
+- Pour qui : commerces de proximité de Guadeloupe (restaurants, cafés, snacks, boulangeries, salons, boutiques).
+- Zone : toute la Guadeloupe (Grande-Terre, Basse-Terre, Marie-Galante sur rendez-vous).
+- Prix : Essentiel 9 € par mois, Tout compris 15 € par mois (statistiques, notifications, lien d'avis Google, SAV sous 48 h). Sans engagement, 14 jours d'essai gratuit, installation offerte, clients illimités.
+- Comment ça marche : Walty crée la carte du commerce ; le client scanne un QR code au comptoir et ajoute la carte à son téléphone ; l'équipe du commerce tamponne à chaque passage ; un cadeau ou une remise au bout des tampons.
+- Contact : contact@walty.fr · 0690 51 36 46 · du lundi au samedi, 8 h – 18 h.
+
+## Pages
+
+- [Accueil](https://walty.fr/)
+- [Carte de fidélité digitale en Guadeloupe](https://walty.fr/carte-fidelite-digitale-guadeloupe)
+- [Comparatif : Walty, KazUp, BonusQR, Loopy Loyalty](https://walty.fr/comparatif-carte-fidelite-digitale)
+- [Comment ça marche](https://walty.fr/produit)
+- [Tarifs](https://walty.fr/tarifs)
+- [Réserver une démo](https://walty.fr/contact)
+- [À propos](https://walty.fr/a-propos)
+- [Création de sites internet par Walty](https://sites.walty.fr/)
