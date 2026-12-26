@@ -15,6 +15,7 @@ import "./devis.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Votre devis Walty", robots: { index: false, follow: false } };
 
+const CGV_SITES = "https://sites.walty.fr/conditions-de-vente";
 const euro = (n) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number(n) || 0);
 const jour = (d) =>
   d ? new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Guadeloupe", day: "numeric", month: "long", year: "numeric" }).format(new Date(d.length === 10 ? `${d}T12:00:00Z` : d)) : "";
@@ -52,6 +53,9 @@ export default async function DevisPage({ params }) {
   const c = d.client || {};
   const ouvert = d.statut === "envoye" && !d.expire;
   const moyen = d.paiement === "virement" ? "par virement bancaire" : `par carte bancaire (paiement sécurisé par ${d.paiement === "sumup" ? "SumUp" : "Stripe"})`;
+  // (22 déc. 2026) l'offre d'un site de l'agence, commandée et payée en ligne : le site et le premier mois ensemble, puis chaque mois
+  const offre = siteWeb && siteWeb.formule && siteWeb.url ? siteWeb : null;
+  const premier = unique + mensuel;
   const pct = (n) => String(Number(n)).replace(".", ",");
 
   return (
@@ -59,6 +63,19 @@ export default async function DevisPage({ params }) {
       {d.statut === "brouillon" && <p className="devis-bandeau">Aperçu : ce devis n&apos;est pas encore envoyé.</p>}
       {d.statut === "annule" && <p className="devis-bandeau devis-bandeau-non">Ce devis a été annulé.</p>}
       {d.expire && <p className="devis-bandeau devis-bandeau-non">Ce devis a expiré le {jour(d.valide_jusqu)}. Demandez-nous un nouveau devis : <a href={site.contact.phoneHref}>{site.contact.phone}</a>.</p>}
+
+      {offre && (
+        <header className="offre-tete">
+          <h1>Votre site vous attend.</h1>
+          <p>{c.nom ? `${c.nom}, v` : "V"}oici le prix, ce qui est compris, et le bouton pour le commander. Tout se fait ici, sans rendez-vous.</p>
+          <a className="btn btn-primary btn-lg" href={offre.url} target="_blank" rel="noopener">Revoir mon site</a>
+          <ol className="offre-etapes">
+            <li><b>Vous commandez</b><span>Vous acceptez l&apos;offre et vous payez par carte.</span></li>
+            <li><b>Vous envoyez vos photos</b><span>Par e-mail, avec votre logo et vos horaires.</span></li>
+            <li><b>Votre site est en ligne</b><span>Dans les 7 jours qui suivent.</span></li>
+          </ol>
+        </header>
+      )}
 
       <article className="devis-feuille" aria-label={`Devis ${d.numero}`}>
         <header className="devis-tete">
@@ -75,7 +92,7 @@ export default async function DevisPage({ params }) {
             </p>
           </div>
           <div className="devis-ref">
-            <h1 className="devis-titre">Devis</h1>
+            {offre ? <h2 className="devis-titre">Devis</h2> : <h1 className="devis-titre">Devis</h1>}
             <p className="devis-petit">
               N° <b>{d.numero}</b>
               <br />
@@ -167,6 +184,7 @@ export default async function DevisPage({ params }) {
           {(plan || mensuel !== 0) && <p><span>Abonnement mensuel</span><b>{euro(mensuel)} / mois</b></p>}
           {siteWeb && remise && <p className="devis-economie"><span>Remise sur le site ({pct(siteWeb.remise_pct)} %)</span><b>− {euro(Number(siteWeb.prix_base) - Number(siteWeb.prix))}</b></p>}
           {unique !== 0 && <p><span>{siteWeb && uniqueLignes === 0 ? "Site internet (à payer une fois)" : "À payer une fois"}</span><b>{euro(unique)}</b></p>}
+          {offre && <p><span>À payer à la commande (site et premier mois)</span><b>{euro(premier)}</b></p>}
           {plan && d.essai_jours > 0 && <p className="devis-essai"><span>Essai gratuit</span><b>{d.essai_jours} jours</b></p>}
           <p className="devis-petit">Prix nets en euros. {legal.vat}.</p>
         </div>
@@ -176,8 +194,13 @@ export default async function DevisPage({ params }) {
           <ul>
             {plan && d.essai_jours > 0 && <li>Essai gratuit de {d.essai_jours} jours à compter de l&apos;activation de la carte.</li>}
             {plan && <li>Abonnement payé au mois, {moyen}, sans engagement : résiliable à tout moment par écrit, effet à la fin du mois en cours.</li>}
-            {unique !== 0 && <li>{siteWeb ? "Site internet et frais uniques" : "Frais uniques"} payés {moyen}.</li>}
-            <li>Ce devis vaut commande une fois accepté (bon pour accord), selon nos <Link href="/cgv">conditions générales de vente</Link>, qui précisent aussi le droit de rétractation des petites entreprises (article 4).</li>
+            {offre && <li>{euro(premier)} à la commande, {moyen}, puis {euro(mensuel)} par mois. Abonnement sans engagement : résiliable à tout moment par écrit, effet à la fin du mois en cours.</li>}
+            {unique !== 0 && !offre && <li>{siteWeb ? "Site internet et frais uniques" : "Frais uniques"} payés {moyen}.</li>}
+            {offre ? (
+              <li>Ce devis vaut commande une fois accepté (bon pour accord), selon nos <a href={CGV_SITES} target="_blank" rel="noopener">conditions de vente des sites internet</a>.</li>
+            ) : (
+              <li>Ce devis vaut commande une fois accepté (bon pour accord), selon nos <Link href="/cgv">conditions générales de vente</Link>, qui précisent aussi le droit de rétractation des petites entreprises (article 4).</li>
+            )}
           </ul>
           {d.note && <p className="devis-note">{d.note}</p>}
         </div>
@@ -195,8 +218,8 @@ export default async function DevisPage({ params }) {
       </article>
 
       <AccepterDevis code={code} ouvert={ouvert} accepte={d.statut === "accepte"} paye={d.statut === "paye"} lienPaiement={d.lien_paiement}
-        paiement={d.paiement || "stripe"} paiementInfo={d.paiement_info || ""} abonnement={!!plan}
-        total={plan ? `${euro(mensuel)} / mois` : euro(unique)} />
+        paiement={d.paiement || "stripe"} paiementInfo={d.paiement_info || ""} abonnement={!!plan} offre={!!offre} cgv={offre ? CGV_SITES : "/cgv"}
+        total={plan ? `${euro(mensuel)} / mois` : euro(offre ? premier : unique)} />
     </section>
   );
 }
